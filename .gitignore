@@ -1,0 +1,31 @@
+# Ambientes e cache Python
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Dados gerados pelo CFD e treinamento
+/cases/
+/results/
+/figuras_pinn/
+*.pt
+*.pth
+*.log
+
+# Jupyter: mantém os notebooks, ignora cópias automáticas
+.ipynb_checkpoints/
+
+# Configuração local e arquivos temporários
+.env
+.env.*
+!.env.example
+.DS_Store
+._*
+*.swp
+*.swo
+*~

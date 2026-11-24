@@ -1,0 +1,65 @@
+model:
+  kind: mlp                  # mlp | hybrid | quantum
+  hidden: 64
+  blocks: 3                  # hybrid: total de slots, um deles quântico
+  activation: tanh            # tanh | sigmoid | silu | gelu | softplus | sine
+  topology: both              # hybrid: pre | post | both
+  n_qubits: 4
+  n_layers: 2
+  circuit_type: strong        # basic | strong | hea
+  reuploading: false
+  freeze_quantum: false
+
+sampling:
+  interior: 1024
+  inlet: 64
+  walls: 64
+  cylinder: 128
+  outlet: 64
+  initial: 128
+  resample_every: 0         # 0 mantém os mesmos pontos durante todo o treino
+
+data:
+  case: cases/re20_ogrid_m035_unlimited      # null: sem referência; exige count: 0
+  times: latest              # transient: latest ou lista, ex.: ['0.5', '1', '1.5', '2']
+  count: 256                 # 0 | inteiro | all (todos do conjunto de treino)
+  test_fraction: 0.2         # nunca entra na supervisão
+  seed: 2025                 # partição de dados fixa entre arquiteturas
+
+training:
+  seed: [42, 43, 44, 45, 46]                   # também aceita lista, ex.: [42, 43, 44]
+  steps: 10000
+  learning_rate: 0.01
+  optimizer: adam             # adam | adamw
+  lr_decay_every: 1000        # 0 desativa a redução
+  lr_decay_factor: 1.2        # divide a taxa por este fator
+  log_every: 100
+  save_every: 500
+  loss_weights:
+    pde_u: 1.0
+    pde_v: 1.0
+    continuity: 1.0
+    inlet: 1.0
+    walls: 1.0
+    cylinder: 1.0
+    outlet: 1.0
+    initial: 1.0
+    data_u: 1.0
+    data_v: 1.0
+    data_p: 1.0
+
+runtime:
+  jobs: 1                    # treinos simultâneos (1 = sequência)
+  threads_per_job: 1          # threads de CPU de cada treino
+  device: mps                 # cpu | cuda | mps; circuitos: cpu ou cuda
+  dtype: float32              # float32 | float64 (mps: float32)
+  output_dir: results
+
+# Opcional: todas as combinações destes valores (produto cartesiano).
+# Listas diretamente nos parâmetros também funcionam: hidden: [32, 64].
+sweep: {}
+# Exemplo, substituindo sweep: {}:
+# sweep:
+#   training.seed: [42, 43, 44]
+#   model.hidden: [32, 64]
+#   training.learning_rate: [0.001, 0.003]
