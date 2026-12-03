@@ -42,21 +42,40 @@ class Cylinder:
 
 
 class ScaledModel(nn.Module):
-    """Coordenadas SI → rede em [-1,1] → (u,v,p) em m/s, m/s, Pa.
+    """Coordenadas SI → rede normalizada → (u,v,p) em m/s, m/s, Pa.
 
     A transformação fica no grafo: autograd aplica a regra da cadeia.
     Escalas de saída: U, U, rho U². Não impõe contornos por construção.
     """
-    def __init__(self, model, problem):
+    def __init__(self, model, problem, input_normalization="minmax"):
         super().__init__()
         self.model = model
-        scales = [problem.length, problem.height]
+        self.input_normalization = input_normalization
+        if input_normalization == "minmax":
+            scales = [problem.length, problem.height]
+            center = [0., 0.]
+        elif input_normalization == "diameter":
+            scales = [problem.diameter, problem.diameter]
+            center = [problem.center_x, problem.center_y]
+        elif input_normalization == "height":
+            scales = [problem.height, problem.height]
+            center = [problem.length/2, problem.height/2]
+        else:
+            raise ValueError("input_normalization: minmax, diameter ou height")
         if problem.input_dim == 3:
             scales.append(problem.end_time)
         parameter = next(model.parameters())
         self.register_buffer("input_scale", torch.tensor(scales, dtype=parameter.dtype, device=parameter.device))
+        # Centro determinado pela configuração; não altera checkpoints antigos.
+        self.register_buffer("input_center", torch.tensor(center, dtype=parameter.dtype, device=parameter.device), persistent=False)
         u = problem.mean_velocity
         self.register_buffer("output_scale", torch.tensor([u, u, problem.density*u*u], dtype=parameter.dtype, device=parameter.device))
 
     def forward(self, x):
-        return self.model(2*x/self.input_scale-1) * self.output_scale
+        if self.input_normalization == "minmax":
+            z = 2*x/self.input_scale-1
+        else:
+            z = (x[..., :2]-self.input_center)/self.input_scale[:2]
+            if x.shape[-1] == 3:
+                z = torch.cat((z, 2*x[..., 2:]/self.input_scale[2:]-1), dim=-1)
+        return self.model(z) * self.output_scale

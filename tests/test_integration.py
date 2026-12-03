@@ -12,6 +12,8 @@ from optimize.losses import compute_loss
 class TestIntegration(unittest.TestCase):
     def test_transient_hybrid_and_quantum_training(self):
         cfg=yaml.safe_load(Path('configs/pinn.yaml').read_text())
+        cfg['training']['seed']=42
+        cfg['runtime']['device']='cpu'
         cfg['model'].update(hidden=4,blocks=3,n_qubits=2,n_layers=2,reuploading=True)
         cfg['sampling']={k:4 for k in ('interior','inlet','walls','cylinder','outlet','initial')}
         cfg['sampling']['resample_every']=1

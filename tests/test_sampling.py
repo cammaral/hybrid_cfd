@@ -14,6 +14,8 @@ class TestSampling(unittest.TestCase):
                 torch.testing.assert_close(x,b[name]);self.assertEqual(x.shape,(COUNTS[name],p.input_dim))
                 self.assertEqual(x.requires_grad,name in ('interior','outlet'))
                 if mode=='transient':self.assertTrue(((x[:,2]>=0)&(x[:,2]<=p.end_time)).all())
+            self.assertEqual(int((a['walls'][:,1]==0).sum()),6)
+            self.assertEqual(int((a['walls'][:,1]>0).sum()),6)
             xy=a['interior'].detach().numpy()[:,:2]
             self.assertTrue((((xy-[p.center_x,p.center_y])**2).sum(1)>(p.diameter/2)**2).all())
             radius=torch.linalg.vector_norm(a['cylinder'][:,:2]-torch.tensor([p.center_x,p.center_y]),dim=1)

@@ -9,6 +9,8 @@ from run_pinn import run
 class TestRunner(unittest.TestCase):
     def test_skip_extend_and_repeat(self):
         c=yaml.safe_load(Path('configs/pinn.yaml').read_text())
+        c['training']['seed']=42
+        c['runtime']['device']='cpu'
         c['model'].update(hidden=4,blocks=2)
         c['sampling']={k:4 for k in ('interior','inlet','walls','cylinder','outlet','initial')}
         c['sampling']['resample_every']=0

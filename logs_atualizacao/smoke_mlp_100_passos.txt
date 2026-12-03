@@ -1,0 +1,10 @@
+[PINN] Resultados: /tmp/tmp_0dgjfev/results/re20_steady/mlp_h64_b3_tanh_n0_seed42_lr0.001
+[PINN] 1/100 loss=0.991463 lr=0.001
+[PINN] 20/100 loss=0.361233 lr=0.001
+[PINN] 40/100 loss=0.353711 lr=0.001
+[PINN] 60/100 loss=0.346011 lr=0.001
+[PINN] 80/100 loss=0.338631 lr=0.001
+[PINN] 100/100 loss=0.329377 lr=0.001
+SMOKE completed
+physics available True
+All supervision losses zero for 100 steps

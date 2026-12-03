@@ -25,8 +25,9 @@ def sample_points(problem, counts, seed, device="cpu", dtype=torch.float32):
         points[name] = np.column_stack([np.full(n, 0 if name == "inlet" else problem.length),
                                          rng.uniform(0, problem.height, n)])
     n = counts["walls"]
-    points["walls"] = np.column_stack([rng.uniform(0, problem.length, n), rng.integers(0, 2, n)*problem.height])
-    angle = rng.uniform(0, 2*np.pi, counts["cylinder"])
+    points["walls"] = np.column_stack([rng.uniform(0, problem.length, n), np.repeat([0., problem.height], [n//2, n-n//2])])
+    angle = (np.arange(counts["cylinder"]) * 2*np.pi/counts["cylinder"]
+             + rng.uniform(0, 2*np.pi/counts["cylinder"]))
     points["cylinder"] = np.column_stack([problem.center_x+problem.diameter/2*np.cos(angle),
                                            problem.center_y+problem.diameter/2*np.sin(angle)])
     if problem.mode == "transient":

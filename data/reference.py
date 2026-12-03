@@ -1,4 +1,5 @@
 """Referência nativa do OpenFOAM e partição fixa de supervisão/teste."""
+import fcntl
 import json
 import math
 from pathlib import Path
@@ -42,13 +43,29 @@ def load_reference(problem, config):
     if problem.mode == "steady" and selected[0] != times[-1]:
         raise ValueError("O estacionário exige o último campo convergido")
     centres = selected[-1] / "C"
-    if not centres.exists():
-        from run_cfd import execute
-        execute(["postProcess", "-case", case.resolve(), "-func", "writeCellCentres",
-                 "-time", selected[-1].name], case, "log.pinn_centres")
+    volumes_file = selected[-1] / "V"
+    # A malha e fixa neste problema. Evita postProcess concorrente em grades.
+    if not centres.exists() or (config.get("require_volumes", False) and not volumes_file.exists()):
+        with (case / ".pinn_reference.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            from run_cfd import execute
+            for path, function, log in ((centres, "writeCellCentres", "log.pinn_centres"),
+                    (volumes_file, "writeCellVolumes", "log.pinn_volumes")):
+                if not path.exists() and (path == centres or config.get("require_volumes", False)):
+                    execute(["postProcess", "-case", case.resolve(), "-func", function,
+                             "-time", selected[-1].name], case, log)
     xy = read_field(centres, 3)[:, :2]
+    volumes = None
+    if volumes_file.exists():
+        volumes = read_field(volumes_file, 1).ravel()
+        if len(volumes) != len(xy) or np.any(volumes <= 0):
+            raise ValueError("Volumes CFD invalidos ou incompativeis com C")
+    elif config.get("require_volumes", False):
+        raise ValueError("Campo V ausente: gere com postProcess -func writeCellVolumes")
     xs, ys = [], []
-    files = [case / "config_used.json", centres]
+    files = [case / "config_used.json", case / "resumo.json", centres]
+    if volumes is not None:
+        files.append(volumes_file)
     for time in selected:
         x = xy
         if problem.mode == "transient":
@@ -63,15 +80,21 @@ def load_reference(problem, config):
         files.extend(time / name for name in ("U", "p"))
     x, y = np.concatenate(xs), np.concatenate(ys)
     fraction = config["test_fraction"]
-    if not 0 < fraction < 1 or len(x) < 2:
-        raise ValueError("Exigido 0 < test_fraction < 1 e pelo menos 2 pontos")
+    validation = config.get("validation_fraction", 0.1)
+    if not (0 < fraction < 1 and 0 < validation < 1 and fraction + validation < 1) or len(x) < 3:
+        raise ValueError("Fracoes de teste/validacao positivas, soma < 1; pelo menos 3 pontos")
     indices = np.random.default_rng(config["seed"]).permutation(len(x))
-    ntest = min(len(x)-1, max(1, int(len(x)*fraction)))
-    return dict(x=x, y=y, test_indices=indices[:ntest], train_indices=indices[ntest:],
+    ntest = max(1, int(len(x)*fraction))
+    nval = max(1, int(len(x)*validation))
+    if ntest + nval >= len(x):
+        raise ValueError("Particao deixa conjunto de supervisao vazio")
+    return dict(x=x, y=y, cell_volumes=None if volumes is None else np.tile(volumes, len(selected)),
+                test_indices=indices[:ntest], validation_indices=indices[ntest:ntest+nval],
+                train_indices=indices[ntest+nval:],
                 source=dict(case=str(case.resolve()), times=[p.name for p in selected],
                             files=[dict(path=str(f.relative_to(case)), size=f.stat().st_size,
                                         modified_ns=f.stat().st_mtime_ns) for f in files],
-                            test_fraction=fraction, seed=config["seed"]))
+                            test_fraction=fraction, validation_fraction=validation, seed=config["seed"]))
 
 
 def select_supervision(reference, count):

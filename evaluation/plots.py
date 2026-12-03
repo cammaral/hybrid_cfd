@@ -13,7 +13,9 @@ from optimize.trainer import training_identity
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def load_runs(equation_file, pinn_file, seeds, parameters=None):
+def load_runs(equation_file, pinn_file, seeds, parameters=None, split="saved"):
+    if split not in ("saved", "test"):
+        raise ValueError("split deve ser saved ou test")
     equation = yaml.safe_load(Path(equation_file).read_text())
     cfg = yaml.safe_load(Path(pinn_file).read_text())
     from run_pinn import expand_grid, set_parameter
@@ -32,6 +34,8 @@ def load_runs(equation_file, pinn_file, seeds, parameters=None):
     if cfg["data"]["case"] is not None:
         cfg["data"]["case"] = str((ROOT/cfg["data"]["case"]).resolve())
     parent = ROOT/cfg["runtime"]["output_dir"]/f"re{equation['reynolds']:g}_{equation['mode']}"
+    anchor = Path(pinn_file).parent/"run.json"
+    protocol = json.loads(anchor.read_text()).get("identity", {}).get("protocol") if anchor.exists() else "stage1-v2"
     runs = []
     for seed in dict.fromkeys(seeds):
         requested = deepcopy(cfg); requested["training"]["seed"] = seed
@@ -41,6 +45,8 @@ def load_runs(equation_file, pinn_file, seeds, parameters=None):
             folder = path.parent
             if state["status"] != "completed" or not (folder/"metrics.json").exists():
                 continue
+            if state.get("identity", {}).get("protocol") != protocol:
+                continue
             saved_eq = yaml.safe_load((folder/"equation.yaml").read_text())
             saved = yaml.safe_load((folder/"pinn.yaml").read_text())
             if saved_eq == equation and training_identity(saved) == training_identity(requested):
@@ -49,11 +55,17 @@ def load_runs(equation_file, pinn_file, seeds, parameters=None):
             print(f"Seed {seed}: nenhum resultado concluído com essas configurações.")
             continue
         _, _, folder, saved, state = max(candidates, key=lambda item: item[:2])
+        prefix = "test_" if split == "test" and protocol == "stage1-v2" else ""
+        if not (folder/f"{prefix}metrics.json").exists():
+            print(f"Seed {seed}: teste final ainda não foi executado.")
+            continue
+        metrics = json.loads((folder/f"{prefix}metrics.json").read_text())
         history = np.atleast_1d(np.genfromtxt(folder/"history.csv", delimiter=",", names=True))
         runs.append(dict(seed=seed, folder=folder, equation=equation, config=saved,
                          steps=state["steps"], history=history,
-                         metrics=json.loads((folder/"metrics.json").read_text())))
-        print(f"Seed {seed} | {state['steps']} passos | {folder.name}")
+                         metrics=metrics, protocol=protocol,
+                         evaluation_file=folder/f"{prefix}evaluation.npz"))
+        print(f"Seed {seed} | {state['steps']} passos | {metrics.get('split', 'held_out')} | {folder.name}")
     if not runs:
         raise ValueError("Nenhum resultado encontrado. Confira os YAMLs, seeds e output_dir.")
     return runs
@@ -163,7 +175,7 @@ def plot_fields(runs, field="speed", seed=None, time=None, streamlines=True,
         raise ValueError("A média dos campos exige seeds com o mesmo número de passos")
     frames = []
     for run in selected:
-        with np.load(run["folder"]/"evaluation.npz") as data:
+        with np.load(run.get("evaluation_file", run["folder"]/"evaluation.npz")) as data:
             frames.append({key: data[key] for key in ("x", "expected", "predicted", "indices")})
     first = frames[0]
     for frame in frames[1:]:

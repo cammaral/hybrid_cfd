@@ -1,3 +1,7 @@
+# Atualização da Etapa 1
+
+O protocolo atual começa com a MLP sem supervisão CFD. Consulte [README_ATUALIZACAO.md](README_ATUALIZACAO.md) para mudanças, motivos, comandos, critérios e limitações. As saídas de execuções anteriores não devem ser misturadas com as novas.
+
 # CFD de um cilindro fixo
 
 Um script Python, um arquivo de parâmetros e casos OpenFOAM independentes.
@@ -149,7 +153,7 @@ run_pinn.py                 runner
 ```
 
 Use o ambiente `.venv` do projeto, com PyTorch, NumPy e PyYAML.
-Modelos híbridos/quânticos também precisam de PennyLane (instalado nesta versão).
+Modelos híbridos/quânticos também precisam de PennyLane.
 
 ```bash
 # Teste curto do fluxo; não é um treino convergido.
@@ -193,14 +197,14 @@ portanto é destinado a macOS/Linux (ou WSL).
 - **Referência:** `data.case` aponta para um caso CFD concluído e compatível.
   O reader verifica Reynolds, modo, viscosidade, geometria e densidade.
   `case: null` e `count: 0` permitem treinar sem referência, mas não produzir
-  erros contra CFD. O reader pode chamar `postProcess` uma vez para obter C,
-  se os centros das células ainda não estiverem salvos.
+  erros contra CFD. O reader pode chamar `postProcess` para obter C e, com `require_volumes: true`, V,
+  se ainda não estiverem salvos.
 - **Transiente:** selecione `mode: transient`, ajuste `end_time` e use um CFD
   compatível. `data.times` aceita `latest` ou nomes de pastas como
   `['0.5', '1', '1.5', '2']`. O intervalo da equação deve conter esses tempos.
-- **Seeds:** `training.seed` controla inicialização e colocação;
-  `data.seed` controla a divisão fixa de supervisão/teste. Cada comando executa
-  uma seed. Para comparar arquiteturas, mantenha `data.seed` igual.
+- **Seeds:** `training.seed` controla inicialização; `sampling.seed` controla
+  colocação; `data.seed` controla a partição fixa treino/validação/teste.
+  Para comparar arquiteturas, mantenha as duas últimas seeds iguais.
 
 O `parametros.json` e o `run_cfd.py` existentes continuam controlando a geração
 CFD. Seus parâmetros físicos precisam corresponder a `equation.yaml`;
@@ -230,16 +234,20 @@ O histórico registra as losses **antes** da atualização de cada passo.
 Exemplo:
 
 ```text
-results/re20_steady/mlp_h64_b3_tanh_n256_seed42_lr0.001/
+results/re20_steady/mlp_h64_b3_tanh_n0_seed42_lr0.001/
 ├── equation.yaml        configuração física efetivamente usada
 ├── pinn.yaml            configuração da PINN efetivamente usada
 ├── run.json             identidade, status, parâmetros treináveis e contagens
 ├── reference.json       origem, tempos e identificação dos arquivos CFD
-├── data_indices.npz     índices da supervisão e da avaliação
+├── data_indices.npz     índices de treino, supervisão, validação e teste
 ├── checkpoint.pt        modelo, Adam, scheduler, RNG e histórico
 ├── history.csv          todos os passos e termos da loss
-├── metrics.json         MAE, RMSE e erro L2 relativo no conjunto reservado
-└── evaluation.npz       coordenadas, referência e previsões em unidades SI
+├── validation_history.csv  evolução da validação (com referência CFD)
+├── best_validation.pt   checkpoint selecionado pela validação
+├── metrics.json         métricas de validação do checkpoint selecionado
+├── last_validation_metrics.json  métricas do último checkpoint
+├── physics_metrics.json métricas físicas independentes
+└── evaluation.npz       coordenadas, referência e previsões da validação em SI
 ```
 
 Híbridos/quânticos acrescentam ao nome circuito, qubits, profundidade e
@@ -265,10 +273,10 @@ usado em uma lista com seeds já existentes. O checkpoint é retomado somente
 nas seeds com execução correspondente.
 
 O conjunto de avaliação é reservado **antes** da seleção de supervisão.
-`all` significa todos os pontos elegíveis de TREINO, excluindo o teste.
+`all` significa todos os pontos elegíveis de TREINO, excluindo validação e teste.
 Com a mesma seed de dados, seleções menores são subconjuntos das maiores.
-As métricas reportadas são desse conjunto reservado; não afirmam generalização
-para outro Reynolds ou tempos ausentes da referência.
+As métricas de rotina são de validação; o teste final exige `--final-test PASTA`.
+Nenhuma dessas partições espaciais afirma generalização para outro Reynolds ou tempos ausentes da referência.
 Se a norma de um campo de referência for praticamente zero, seu L2 relativo
 é `null`; MAE e RMSE continuam disponíveis.
 

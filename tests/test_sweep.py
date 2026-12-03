@@ -13,6 +13,8 @@ class TestSweep(unittest.TestCase):
     def configs(self):
         eq=yaml.safe_load(Path('configs/equation.yaml').read_text())
         c=yaml.safe_load(Path('configs/pinn.yaml').read_text())
+        c['training']['seed']=42
+        c['runtime']['device']='cpu'
         c['sweep']={}
         c['model'].update(hidden=4,blocks=2)
         c['sampling']={k:4 for k in ('interior','inlet','walls','cylinder','outlet','initial')}
