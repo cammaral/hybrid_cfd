@@ -1,0 +1,11 @@
+# Unidades SI. Re = velocidade média * diâmetro / viscosidade cinemática.
+reynolds: 20.0
+mode: steady              # steady | transient
+mean_velocity: 0.2
+density: 1.0
+length: 2.2
+height: 0.41
+center_x: 0.2
+center_y: 0.2
+diameter: 0.1
+end_time: 40.0               # segundos; usado apenas no transiente

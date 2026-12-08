@@ -1,0 +1,90 @@
+test_outer_pressure_is_first_solve_and_limit_is_not_convergence (test_cfd_report.TestCFDReport.test_outer_pressure_is_first_solve_and_limit_is_not_convergence) ... ok
+test_scales_and_chain_rule (test_equation.TestEquation.test_scales_and_chain_rule) ... ok
+test_terms_scaling_and_backward (test_losses.TestLosses.test_terms_scaling_and_backward) ... ok
+test_holdout_and_known_errors (test_metrics.TestMetrics.test_holdout_and_known_errors) ... ok
+test_input_derivatives (test_mlp.TestMLP.test_input_derivatives) ... ok
+test_stationary_and_transient (test_mlp.TestMLP.test_stationary_and_transient) ... ok
+test_training_through_second_derivatives (test_mlp.TestMLP.test_training_through_second_derivatives) ... ok
+test_nonzero_residual (test_physics.TestPhysics.test_nonzero_residual) ... ok
+test_poiseuille_and_transient_acceleration (test_physics.TestPhysics.test_poiseuille_and_transient_acceleration) ... ok
+test_seeds_selection_statistics_and_alignment (test_plots.TestPlots.test_seeds_selection_statistics_and_alignment) ... ok
+test_split_pressure_and_nested_subsets (test_reference.TestReference.test_split_pressure_and_nested_subsets) ... ok
+test_skip_extend_and_repeat (test_runner.TestRunner.test_skip_extend_and_repeat) ... Seed 42 | 10 passos | seed42
+Seed 43 | 10 passos | seed43
+Seed 44: nenhum resultado concluído com essas configurações.
+Seed 42 | 10 passos | seed42
+Seed 43 | 10 passos | seed43
+[PINN] Resultados: /tmp/tmp1c6xcber/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01
+[PINN] 1/2 loss=0.422885 lr=0.01
+[PINN] 2/2 loss=0.368192 lr=0.01
+[PINN] Resultados: /tmp/tmp1c6xcber/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01
+[PINN] Já concluído; treino ignorado. Use --rerun para uma nova execução.
+[PINN] Resultados: /tmp/tmp1c6xcber/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01
+[PINN] Resultados: /tmp/tmp1c6xcber/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01
+[PINN] 3/3 loss=0.325456 lr=0.01
+[PINN] Resultados: /tmp/tmp1c6xcber/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01_repeat_20261124_031529_959411
+[PINN] 1/2 loss=0.422885 lr=0.01
+[PINN] 2/2 loss=0.368192 lr=0.01
+[PINN] Resultados: /tmp/tmp1c6xcber/results/re20_steady/mlp_h4_b2_tanh_n0_seed43_lr0.01
+[PINN] Sem execução anterior para esta configuração/seed; iniciando uma nova.
+[PINN] 1/2 loss=0.348294 lr=0.01
+[PINN] 2/2 loss=0.313812 lr=0.01
+[PINN] Resultados: /tmp/tmp1c6xcber/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01__v2
+[PINN] 1/2 loss=0.679511 lr=0.01
+[PINN] 2/2 loss=0.596998 lr=0.01
+[PINN] Resultados: /tmp/tmp1c6xcber/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.002
+[PINN] 1/2 loss=0.679511 lr=0.002
+[PINN] 2/2 loss=0.661832 lr=0.002
+ok
+test_geometry_time_and_repeatability (test_sampling.TestSampling.test_geometry_time_and_repeatability) ... ok
+test_analytic_integrals (test_stage1.TestStage1.test_analytic_integrals) ... ok
+test_runner_final_test (test_stage1.TestStage1.test_runner_final_test) ... [PINN] Resultados: /tmp/tmptavdw3qi/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01
+[PINN] 1/3 loss=0.484421 lr=0.01
+[PINN] 3/3 loss=0.383902 lr=0.01
+Teste final salvo: /tmp/tmptavdw3qi/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01/test_metrics.json
+[PINN] Resultados: /tmp/tmptavdw3qi/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01
+ok
+test_seed_independence_and_no_supervision (test_stage1.TestStage1.test_seed_independence_and_no_supervision) ... [PINN] 1/2 loss=0.397652 lr=0.01
+[PINN] 2/2 loss=0.362006 lr=0.01
+[PINN] 1/2 loss=0.397652 lr=0.01
+[PINN] 2/2 loss=0.362006 lr=0.01
+[PINN] 1/1 loss=0.397652 lr=0.01
+[PINN] 2/2 loss=0.362006 lr=0.01
+ok
+test_weighting_and_split (test_stage1.TestStage1.test_weighting_and_split) ... ok
+test_lists_precedence_and_dry_run (test_sweep.TestSweep.test_lists_precedence_and_dry_run) ... ok
+test_parallel_execution_and_skip (test_sweep.TestSweep.test_parallel_execution_and_skip) ... [Grade] 8 combinações; até 1 simultâneas; 1 thread(s) por processo.
+  1: {'training.seed': 42, 'model.hidden': 4, 'training.learning_rate': 0.001}
+  2: {'training.seed': 42, 'model.hidden': 4, 'training.learning_rate': 0.002}
+  3: {'training.seed': 42, 'model.hidden': 8, 'training.learning_rate': 0.001}
+  4: {'training.seed': 42, 'model.hidden': 8, 'training.learning_rate': 0.002}
+  5: {'training.seed': 43, 'model.hidden': 4, 'training.learning_rate': 0.001}
+  6: {'training.seed': 43, 'model.hidden': 4, 'training.learning_rate': 0.002}
+  7: {'training.seed': 43, 'model.hidden': 8, 'training.learning_rate': 0.001}
+  8: {'training.seed': 43, 'model.hidden': 8, 'training.learning_rate': 0.002}
+[Grade] 4 combinações; até 1 simultâneas; 1 thread(s) por processo.
+  1: {'training.seed': 42, 'model.hidden': 4}
+  2: {'training.seed': 42, 'model.hidden': 8}
+  3: {'training.seed': 43, 'model.hidden': 4}
+  4: {'training.seed': 43, 'model.hidden': 8}
+[PINN] Resultados: /tmp/tmpfnygnxb3/results/re20_steady/mlp_h4_b2_tanh_n0_seed42_lr0.01
+[PINN] Já concluído; treino ignorado. Use --rerun para uma nova execução.
+[PINN] Resultados: /tmp/tmpfnygnxb3/results/re20_steady/mlp_h8_b2_tanh_n0_seed42_lr0.01
+[PINN] Já concluído; treino ignorado. Use --rerun para uma nova execução.
+[PINN] Resultados: /tmp/tmpfnygnxb3/results/re20_steady/mlp_h4_b2_tanh_n0_seed43_lr0.01
+[PINN] Já concluído; treino ignorado. Use --rerun para uma nova execução.
+[PINN] Resultados: /tmp/tmpfnygnxb3/results/re20_steady/mlp_h8_b2_tanh_n0_seed43_lr0.01
+ok
+test_resume_matches_continuous_training (test_trainer.TestTrainer.test_resume_matches_continuous_training) ... [PINN] Já concluído; treino ignorado. Use --rerun para uma nova execução.
+[Grade] 4 concluídas/reaproveitadas; 0 falhas. Resumo: /tmp/tmpfnygnxb3/results/sweeps/sweep_20261124_031535_083848.json
+[PINN] 1/4 loss=0.397005 lr=0.01
+[PINN] 4/4 loss=0.628006 lr=0.00833
+[PINN] 1/2 loss=0.397005 lr=0.01
+[PINN] 2/2 loss=0.344356 lr=0.01
+[PINN] 4/4 loss=0.628006 lr=0.00833
+ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 7.340s
+
+OK

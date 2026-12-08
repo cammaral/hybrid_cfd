@@ -1,0 +1,61 @@
+# Base: MLP h32, 3 blocos, 10.000 passos. Último bloco oculto substituído pelo quântico.
+# pre: duas camadas clássicas de 32 → projeção 6 → Strong congelado → saída linear (u,v,p).
+# Mantém os 256 pontos CFD supervisionados da execução clássica.
+model:
+  kind: hybrid
+  hidden: 32
+  blocks: 3
+  activation: tanh
+  topology: pre
+  n_qubits: 6
+  n_layers: 3
+  circuit_type: strong
+  reuploading: false
+  freeze_quantum: true
+sampling:
+  interior: 1024
+  inlet: 64
+  walls: 64
+  cylinder: 128
+  outlet: 64
+  initial: 128
+  resample_every: 0
+data:
+  case: cases/re20_ogrid_m035_unlimited
+  times: latest
+  count: 256
+  test_fraction: 0.2
+  seed: 2025
+training:
+  seed:
+  - 42
+  - 43
+  - 44
+  - 45
+  - 46
+  steps: 10000
+  learning_rate: 0.01
+  optimizer: adam
+  lr_decay_every: 1000
+  lr_decay_factor: 1.2
+  log_every: 100
+  save_every: 500
+  loss_weights:
+    pde_u: 1.0
+    pde_v: 1.0
+    continuity: 1.0
+    inlet: 1.0
+    walls: 1.0
+    cylinder: 1.0
+    outlet: 1.0
+    initial: 1.0
+    data_u: 1.0
+    data_v: 1.0
+    data_p: 1.0
+runtime:
+  device: cpu
+  dtype: float32
+  output_dir: results
+  jobs: 1
+  threads_per_job: 1
+sweep: {}
