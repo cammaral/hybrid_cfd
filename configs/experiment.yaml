@@ -1,0 +1,23 @@
+# Main experimental conditions, same architecture family as the Black-Scholes code.
+model:
+  method: HSWAP              # MLP | HSWAP
+  topology: pre              # BSE HybridCQN: classical -> quantum -> linear output
+  hidden: 64
+  base_blocks: 3             # classical MLP depth before the circuit
+  activation: tanh
+  n_qubits: 8
+  n_layers: 3                # 3 StronglyEntanglingLayers, exactly as BSE
+  circuit_type: strong       # RX / Rot / CNOT; no SU(4)
+  range_pattern: brick       # brick | chain | lambda | hyperbolic | supercube | original
+  data_reuploading: false
+  reupload_layers: null
+  freeze_quantum: false
+controls:
+  # Three seeds, frozen and trainable with paired initialization.
+  seeds: [42, 43, 44]
+  modes: [frozen, trainable]
+  range_patterns: [brick, chain, lambda, hyperbolic, supercube]
+  layers: [3, 4]
+  widths: [64]
+  classical_widths: [32, 64, 128]
+  classical_depths: [3, 4, 5]

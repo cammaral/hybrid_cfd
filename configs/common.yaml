@@ -1,0 +1,58 @@
+# 2D stationary incompressible flow past a cylinder. One model for (x,y,Re).
+problem:
+  geometry:
+    length: 2.2
+    height: 0.41
+    center_x: 0.2
+    center_y: 0.2
+    diameter: 0.1
+    mean_velocity: 0.2
+    density: 1.0
+  reynolds:
+    range: [10.0, 40.0]
+    cfd_train: [10, 20, 30, 40]
+    validation: [15, 25, 35]
+    test: [12, 22, 32, 38]
+    collocation: train_discrete   # train_discrete | uniform
+  pressure: kinematic           # OpenFOAM p = physical p/rho, m^2/s^2
+sampling:
+  interior: 1024
+  inlet: 64
+  outlet: 64
+  walls: 64
+  cylinder: 64
+  resample_every: 500
+  seed: 2026
+data:
+  directory: data/cfd
+  count_per_re: 0              # zero = physics-only; CFD only for validation
+  seed: 2026
+training:
+  seed: 42
+  steps: 10000
+  learning_rate: 0.001
+  scheduler: cosine
+  min_learning_rate: 0.00001
+  log_every: 100
+  checkpoint_every: 1000
+  optimizer: adam
+  device: auto                 # cpu | cuda | mps | auto
+  dtype: float32              # float32 | float64 (no float64 on MPS)
+  threads: 1
+  evaluate_test: false           # test only after model selection, via run_evaluate.py
+loss_weights:
+  pde_u: 1.0
+  pde_v: 1.0
+  continuity: 1.0
+  inlet: 0.5
+  outlet: 0.5
+  walls: 0.5
+  cylinder: 0.5
+  data_u: 1.0
+  data_v: 1.0
+  data_p: 1.0
+scrambling:
+  enabled: true
+  readout: all                # all | q0
+  compute_every: 0            # initial + final only; 0 disables intermediate
+  max_qubits_exact: 8

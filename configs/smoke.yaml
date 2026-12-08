@@ -1,0 +1,12 @@
+training:
+  steps: 2
+  log_every: 1
+  checkpoint_every: 0
+sampling:
+  interior: 4
+  inlet: 4
+  outlet: 4
+  walls: 4
+  cylinder: 4
+scrambling:
+  enabled: false
