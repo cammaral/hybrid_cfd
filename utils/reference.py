@@ -1,12 +1,29 @@
 """OpenFOAM NPZ snapshots. CFD is validation-only by default (count_per_re=0)."""
 from __future__ import annotations
 from pathlib import Path
+import hashlib
+import json
 import numpy as np
 import torch
 
 
 def path_for(folder, re):
     return Path(folder) / f're{re:g}.npz'
+
+
+def verify_provenance(path, geometry=None):
+    path=Path(path)
+    sidecar=path.with_suffix('.npz.sha256')
+    if not sidecar.is_file() or sidecar.read_text().strip()!=hashlib.sha256(path.read_bytes()).hexdigest():
+        raise ValueError(f'{path}: missing/mismatched reference SHA256')
+    with np.load(path,allow_pickle=False) as a:
+        if 'provenance' not in a:raise ValueError(f'{path}: missing physical provenance')
+        meta=json.loads(str(a['provenance']))
+    if meta.get('approved') is not True or meta.get('pressure')!='kinematic' or not meta.get('source_hashes'):
+        raise ValueError(f'{path}: not an approved kinematic-pressure reference')
+    if geometry is not None and meta.get('geometry')!=geometry:
+        raise ValueError(f'{path}: CFD geometry/velocity does not match PINN configuration')
+    return meta
 
 
 def load_snapshot(folder, re):
@@ -21,6 +38,8 @@ def load_snapshot(folder, re):
         raise ValueError(f'{p}: expected x[N,3], y[N,3]')
     if len(vols)!=len(xx) or np.any(vols<=0):
         raise ValueError(f'{p}: cell volumes invalid')
+    if not len(xx) or not all(np.isfinite(a).all() for a in (xx,yy,vols)):
+        raise ValueError(f'{p}: empty or nonfinite CFD arrays')
     if not np.allclose(xx[:,2],float(re)):
         raise ValueError(f'{p}: Reynolds column mismatch')
     return xx,yy,vols

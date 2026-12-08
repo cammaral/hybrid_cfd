@@ -11,6 +11,7 @@ import torch
 from method.torch_qnn import _apply_single_qubit_gate, _rot, _cnot_inverse_permutation
 
 
+@torch.no_grad()
 def unitary_from_layer(layer):
     """Columns of U are evolved basis states, evaluated in CPU complex128."""
     n=layer.n_qubits
@@ -19,10 +20,12 @@ def unitary_from_layer(layer):
     dim=2**n
     state=torch.eye(dim,dtype=torch.complex128)
     with torch.no_grad():
-        weights=layer.weights.detach().to(device='cpu',dtype=torch.float64)
+        # Keep the MPS copy at its supported source dtype. A combined device /
+        # float64 conversion can dispatch a Double cast through Metal.
+        weights=layer.weights.detach().cpu().to(dtype=torch.float64)
         edges_by_layer=getattr(layer, 'entanglement_edges', None)
         if edges_by_layer is None:
-            edges_by_layer=[[(c,(c+dist)%n) for c in range(n)]
+            edges_by_layer=[[(c,(c+dist)%n) for c in range(n)] if n>1 else []
                             for dist in layer.ranges]
         for ell,edges in enumerate(edges_by_layer):
             for wire in range(n):
@@ -35,7 +38,9 @@ def unitary_from_layer(layer):
     return state.T.contiguous()
 
 
+@torch.no_grad()
 def operator_size_from_unitary(U,readout=0):
+    U=U.detach().cpu().to(dtype=torch.complex128)
     n=int(round(torch.log2(torch.tensor(U.shape[0])).item()))
     dim=2**n
     if U.shape!=(dim,dim) or not 0<=readout<n:
@@ -54,6 +59,7 @@ def operator_size_from_unitary(U,readout=0):
     return float(sum(sizes))
 
 
+@torch.no_grad()
 def measure(layer,readout='all'):
     U=unitary_from_layer(layer)
     n=layer.n_qubits

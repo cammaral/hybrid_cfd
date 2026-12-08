@@ -1,0 +1,3 @@
+problem:
+  reynolds:
+    collocation: uniform

@@ -1,0 +1,4 @@
+campaign:
+  action: freeze_selection
+  runs: []
+  output: results/classical_ablations/selection/frozen_selection.json

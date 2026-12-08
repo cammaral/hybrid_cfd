@@ -2,10 +2,11 @@
 from __future__ import annotations
 import torch
 from torch import nn
-from .nn import MLP
+from .nn import MLP, Sine
 from .hnn import HybridCQN
 from .torch_qnn import TorchQuantumNeuralNetwork
 from .entanglement import configure_topology
+from utils.device import pick_torch_device
 
 _ACT = {
     'tanh': nn.Tanh,
@@ -13,6 +14,7 @@ _ACT = {
     'silu': nn.SiLU,
     'gelu': nn.GELU,
     'softplus': nn.Softplus,
+    'sine': Sine,
 }
 
 
@@ -28,9 +30,15 @@ class FlowNet(nn.Module):
         m = config['model']
         problem = config['problem']
         g = problem['geometry']
+        # Resolve once and pass the selected backend to all nested modules.
+        device = pick_torch_device(device)
+        self._torch_device = device
         self.method = m['method'].upper()
         self.geometry = g
         self.re_range = problem['reynolds']['range']
+        self.input_normalization = m.get('input_normalization','minmax')
+        if self.input_normalization not in ('minmax','diameter','height'):
+            raise ValueError('input_normalization must be minmax, diameter or height')
         act = _ACT[m.get('activation', 'tanh').lower()]()
         width = int(m['hidden'])
         blocks = int(m['base_blocks'])
@@ -82,9 +90,16 @@ class FlowNet(nn.Module):
     def forward(self, points: torch.Tensor) -> torch.Tensor:
         g = self.geometry
         lo, hi = self.re_range
-        inp = torch.stack((
-            2.0 * points[:, 0] / g['length'] - 1.0,
-            2.0 * points[:, 1] / g['height'] - 1.0,
+        if self.input_normalization=='diameter':
+            x=(points[:,0]-g['center_x'])/g['diameter']
+            y=(points[:,1]-g['center_y'])/g['diameter']
+        elif self.input_normalization=='height':
+            x=(points[:,0]-g['length']/2)/g['height']
+            y=(points[:,1]-g['height']/2)/g['height']
+        else:
+            x=2.0*points[:,0]/g['length']-1.0
+            y=2.0*points[:,1]/g['height']-1.0
+        inp = torch.stack((x,y,
             2.0 * (points[:, 2] - lo) / (hi - lo) - 1.0,
         ), dim=-1)
         pred = self.model(inp)

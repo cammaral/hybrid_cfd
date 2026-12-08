@@ -1,0 +1,4 @@
+sampling:
+  spatial: residual_adaptive
+  adaptive_every: 200
+  candidate_factor: 4

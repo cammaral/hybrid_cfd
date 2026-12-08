@@ -1,0 +1,5 @@
+campaign:
+  action: final_test
+  runs: []
+  selection: results/classical_ablations/selection/frozen_selection.json
+  device: mps

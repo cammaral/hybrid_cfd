@@ -1,0 +1,9 @@
+campaign:
+  action: ablations
+  group: all
+  seeds:
+  - 42
+  smoke: true
+  device: mps
+  resume: true
+  output_root: results/classical_ablations/smoke_mps

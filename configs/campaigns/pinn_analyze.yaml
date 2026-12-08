@@ -1,0 +1,5 @@
+campaign:
+  action: analyze
+  root: results/classical_ablations
+  table: results/classical_ablations/analysis/tables/summary.csv
+  figure: results/classical_ablations/analysis/figures/loss.png

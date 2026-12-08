@@ -1,0 +1,5 @@
+loss_weights:
+  inlet: 1.0
+  outlet: 1.0
+  walls: 1.0
+  cylinder: 1.0

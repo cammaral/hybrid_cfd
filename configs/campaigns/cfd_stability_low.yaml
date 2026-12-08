@@ -1,0 +1,8 @@
+campaign:
+  action: stability
+  re:
+  - 10
+  - 30
+  end_time: 40.0
+  root: cases/stability_consistent
+  output: results/cfd_validation/stability_consistent.json

@@ -70,8 +70,12 @@ class HybridCQN(nn.Module):
     def _infer_out_dim(self, module: nn.Module | None, in_dim: int) -> int:
         if module is None:
             return in_dim
-        # ===== NOVO: garantir device/dtype no tensor dummy =====
-        y = module(tc.zeros(1, in_dim, device=self._torch_device, dtype=self._dtype))
+        # Infer shape where the given submodule currently lives. The outer
+        # FlowNet places every submodule on the final device afterwards.
+        first = next(module.parameters(), None)
+        dev = first.device if first is not None else self._torch_device
+        kind = first.dtype if first is not None else self._dtype
+        y = module(tc.zeros(1, in_dim, device=dev, dtype=kind))
         return y.view(1, -1).shape[-1]
 
     def _infer_first_linear_in(self, module: nn.Module):
@@ -81,8 +85,6 @@ class HybridCQN(nn.Module):
         return None
 
     def forward(self, x):
-        # ===== NOVO: garantir device/dtype da entrada =====
-        x = x.to(self._torch_device, dtype=self._dtype)
 
         h = x if self.pre is None else self.pre(x)   # (B, F)
         q_in = self.to_qubits(h)                     # (B, n_qubits)  -- sem ativação

@@ -1,0 +1,11 @@
+campaign:
+  action: mesh_study
+  re:
+  - 10
+  - 30
+  - 50
+  scales:
+  - 1.25
+  - 1.0
+  - 0.8
+  output: results/cfd_validation/mesh_study.json

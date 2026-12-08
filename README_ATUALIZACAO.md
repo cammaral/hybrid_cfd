@@ -1,3 +1,5 @@
+> **Documento legado:** descreve a implementação original; para executar a baseline integrada veja README.md e run_classical.py.
+
 # Atualização — Etapa 1: MLP-PINN estacionária (Re = 20)
 
 ## Objetivo

@@ -36,8 +36,8 @@ def validate(c):
         raise ValueError("mesh_cylinder deve ser <= mesh_far")
     if c["delta_t"] > c["max_delta_t"] or c["max_courant"] > 1:
         raise ValueError("Exigido delta_t <= max_delta_t e max_courant <= 1")
-    if c["mode"] == "steady" and c["reynolds"] > 40:
-        raise ValueError("Este script exige --mode transient para Re > 40 (limite operacional conservador)")
+    # A steady numerical branch can be computed beyond Re=40. Its physical
+    # stability must be established separately before exporting a reference.
     if c["reynolds"] > 200:
         raise ValueError("Escopo inicial: Re <= 200; valores maiores exigem rever o modelo 2D laminar")
 

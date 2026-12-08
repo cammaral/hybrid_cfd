@@ -7,9 +7,9 @@ This module mirrors the 1D PennyLane models in :mod:`method.qnn`:
 * local Z measurements for QNN;
 * the same Z/Y/X k-body correlator order used by CQNN.
 
-All operations remain in the PyTorch autograd graph. Therefore the layer can
-be used on CPU, CUDA or Apple MPS and supports first and second derivatives with respect
-to the PINN inputs.
+All operations stay in PyTorch autograd. CPU/CUDA use native complex tensors;
+MPS uses equivalent real/imaginary float32 tensors to avoid missing complex kernels.
+Both paths support first and second derivatives with respect to PINN inputs.
 
 This is a state-vector simulator, not quantum hardware execution.
 """
@@ -21,6 +21,7 @@ from typing import Iterable, Sequence
 
 import torch
 import torch.nn as nn
+from utils.device import pick_torch_device
 
 
 def _complex_dtype(dtype: torch.dtype) -> torch.dtype:
@@ -98,6 +99,60 @@ def _apply_single_qubit_gate(
     for new_axis, old_axis in enumerate(permutation):
         inverse[old_axis] = new_axis
     return updated.permute(inverse).reshape(batch, 2**n_qubits)
+
+
+# MPS uses real-valued state components because support for complex-valued
+# torch.stack / einsum / backward is incomplete on some Metal/PyTorch builds.
+# This is algebraically the SAME state-vector circuit, not a CPU fallback.
+def _rx_real_pair(angle: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    c, s = torch.cos(angle / 2), torch.sin(angle / 2)
+    z = torch.zeros_like(c)
+    return (torch.stack((torch.stack((c, z), -1),
+                         torch.stack((z, c), -1)), -2),
+            torch.stack((torch.stack((z, -s), -1),
+                         torch.stack((-s, z), -1)), -2))
+
+
+def _rot_real_pair(phi: torch.Tensor, theta: torch.Tensor,
+                   omega: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    c, s = torch.cos(theta / 2), torch.sin(theta / 2)
+    a, b = (phi + omega) / 2, (phi - omega) / 2
+    # PennyLane Rot(phi, theta, omega) = RZ(omega) RY(theta) RZ(phi)
+    gr = torch.stack((torch.stack((c * torch.cos(a), -s * torch.cos(b)), -1),
+                      torch.stack((s * torch.cos(b), c * torch.cos(a)), -1)), -2)
+    gi = torch.stack((torch.stack((-c * torch.sin(a), -s * torch.sin(b)), -1),
+                      torch.stack((-s * torch.sin(b), c * torch.sin(a)), -1)), -2)
+    return gr, gi
+
+
+def _apply_single_gate_real_pair(
+    state_real: torch.Tensor, state_imag: torch.Tensor,
+    gate_real: torch.Tensor, gate_imag: torch.Tensor,
+    wire: int, n_qubits: int,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    batch = state_real.shape[0]
+    target_axis = wire + 1
+    permutation = [0] + [i for i in range(1, n_qubits + 1)
+                          if i != target_axis] + [target_axis]
+    real = state_real.reshape(batch, *([2] * n_qubits)).permute(permutation)
+    imag = state_imag.reshape(batch, *([2] * n_qubits)).permute(permutation)
+    if gate_real.ndim == 2:
+        pattern = 'ij,b...j->b...i'
+    elif gate_real.ndim == 3:
+        if gate_real.shape[0] != batch:
+            raise ValueError('Batched gate and state need same batch size.')
+        pattern = 'bij,b...j->b...i'
+    else:
+        raise ValueError('Gate needs shape (2,2) or (batch,2,2).')
+    next_real = (torch.einsum(pattern, gate_real, real)
+                 - torch.einsum(pattern, gate_imag, imag))
+    next_imag = (torch.einsum(pattern, gate_real, imag)
+                 + torch.einsum(pattern, gate_imag, real))
+    inverse = [0] * len(permutation)
+    for new, old in enumerate(permutation):
+        inverse[old] = new
+    return (next_real.permute(inverse).reshape(batch, 2**n_qubits),
+            next_imag.permute(inverse).reshape(batch, 2**n_qubits))
 
 
 def _cnot_inverse_permutation(
@@ -209,8 +264,7 @@ class TorchStatevectorLayer(nn.Module):
         self.n_qubits = int(n_qubits)
         self.n_layers = int(n_layers)
         self.observables = [tuple(obs) for obs in observables]
-        self.real_dtype = dtype
-        self.complex_dtype = _complex_dtype(dtype)
+        _complex_dtype(dtype)  # Validate supported real precision.
         # Data re-uploading (Pérez-Salinas et al., 2020): quando ativado, o
         # AngleEmbedding é reaplicado ao longo do circuito, em vez de apenas uma
         # vez no início, aumentando o espectro de frequências acessível.
@@ -280,6 +334,62 @@ class TorchStatevectorLayer(nn.Module):
                 (inverse_name, real_name, imag_name)
             )
 
+    @property
+    def real_dtype(self):
+        return self.weights.dtype
+
+    @property
+    def complex_dtype(self):
+        return _complex_dtype(self.weights.dtype)
+
+    def _forward_real_pair(self, angles: torch.Tensor) -> torch.Tensor:
+        """Differentiable MPS backend using real and imaginary float32 states.
+
+        No complex tensor is ever created on MPS. The unitary, parameters,
+        entanglers, and measurements remain identical to the complex backend.
+        """
+        batch = angles.shape[0]
+        sr = torch.zeros(batch, 2**self.n_qubits,
+                         device=angles.device, dtype=angles.dtype)
+        si = torch.zeros_like(sr)
+        sr[:, 0] = 1.0
+
+        def encode(sr: torch.Tensor, si: torch.Tensor):
+            for wire in range(angles.shape[1]):
+                gr, gi = _rx_real_pair(angles[:, wire])
+                sr, si = _apply_single_gate_real_pair(
+                    sr, si, gr, gi, wire, self.n_qubits)
+            return sr, si
+
+        if not self.data_reuploading:
+            sr, si = encode(sr, si)
+
+        for layer in range(self.n_layers):
+            if layer in self._encode_layers:
+                sr, si = encode(sr, si)
+            for wire in range(self.n_qubits):
+                phi, theta, omega = self.weights[layer, wire]
+                gr, gi = _rot_real_pair(phi, theta, omega)
+                sr, si = _apply_single_gate_real_pair(
+                    sr, si, gr, gi, wire, self.n_qubits)
+            if self.n_qubits > 1:
+                for name in self._cnot_names[layer]:
+                    indices = getattr(self, name)
+                    sr = sr.index_select(1, indices)
+                    si = si.index_select(1, indices)
+
+        expectations = []
+        for inv_name, real_name, imag_name in self._observable_buffer_names:
+            inv = getattr(self, inv_name)
+            pr = getattr(self, real_name)
+            pi = getattr(self, imag_name)
+            xr, xi = sr.index_select(1, inv), si.index_select(1, inv)
+            # Real part of <psi| O |psi>, with phase = pr + i*pi.
+            tr = pr * xr - pi * xi
+            ti = pr * xi + pi * xr
+            expectations.append(torch.sum(sr * tr + si * ti, dim=1))
+        return torch.stack(expectations, dim=1)
+
     def _encode(self, state: torch.Tensor, angles: torch.Tensor) -> torch.Tensor:
         """qml.AngleEmbedding(...): default rotation is RX and only the first
         ``len(features)`` wires are used."""
@@ -299,8 +409,13 @@ class TorchStatevectorLayer(nn.Module):
             raise ValueError("angles must have shape (batch, features).")
         if angles.shape[1] > self.n_qubits:
             raise ValueError("AngleEmbedding accepts at most n_qubits features.")
-        if angles.dtype != self.real_dtype:
-            angles = angles.to(dtype=self.real_dtype)
+        if angles.device != self.weights.device or angles.dtype != self.weights.dtype:
+            raise ValueError('Quantum inputs must match weights device and dtype: '
+                             f'inputs={angles.device}/{angles.dtype}, '
+                             f'weights={self.weights.device}/{self.weights.dtype}')
+
+        if angles.device.type == 'mps':
+            return self._forward_real_pair(angles)
 
         batch = angles.shape[0]
         state = torch.zeros(
@@ -373,7 +488,7 @@ class TorchQuantumNeuralNetwork(nn.Module):
         self.n_output = self.n_qubits
         self.output_dim = int(output_dim)
         self._dtype = dtype
-        self._torch_device = torch.device(device)
+        self._torch_device = pick_torch_device(device)
         observables = [((wire, "Z"),) for wire in range(self.n_qubits)]
         self.q_layer = TorchStatevectorLayer(
             self.n_qubits, self.n_layers, observables, dtype=dtype,
@@ -415,7 +530,7 @@ class TorchCorrelatorQuantumNeuralNetwork(nn.Module):
         self.alpha = 1.5 * self.n_qubits
         self.nonlinear = nn.Tanh() if nonlinear else None
         self._dtype = dtype
-        self._torch_device = torch.device(device)
+        self._torch_device = pick_torch_device(device)
 
         specs = generate_pauli_specs(
             self.n_qubits, self.k, self.n_vertex

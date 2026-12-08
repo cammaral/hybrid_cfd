@@ -11,6 +11,8 @@
   "thickness": 0.01,
   "mesh_far": 0.02,
   "mesh_cylinder": 0.003,
+  "mesh_wake": 0.008,
+  "wake_length_diameters": 10.0,
   "refinement_distance": 0.2,
   "max_iterations": 8000,
   "residual_tolerance": 1e-09,

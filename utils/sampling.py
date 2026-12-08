@@ -6,9 +6,9 @@ import torch
 REGIONS = ('interior', 'inlet', 'outlet', 'walls', 'cylinder')
 
 
-def points(n, region, problem, rng):
+def points(n, region, problem, rng, spatial='uniform'):
     g = problem['geometry']; re_cfg = problem['reynolds']
-    L,H = g['length'], g['height']; cx,cy = g['center_x'],g['center_y']; rad=g['diameter']/2
+    L,H = g['length'], g['height']; cx,cy = g['center_x'],g['center_y']; D=g['diameter'];rad=D/2
     if n <= 0:
         raise ValueError(f'sampling {region} must have positive count')
     if region == 'interior':
@@ -19,6 +19,16 @@ def points(n, region, problem, rng):
             chosen=test[:remaining]
             chunks.append(chosen); remaining-=len(chosen)
         xy=np.concatenate(chunks)
+        if spatial=='focused':
+            # Same point budget: 50% uniform, 25% annular, 25% near wake.
+            nc=n//4; nw=n//4
+            angle=rng.uniform(0,2*np.pi,nc)
+            radius=np.sqrt(rng.uniform(rad**2,(1.8*rad)**2,nc))
+            xy[:nc]=np.column_stack((cx+radius*np.cos(angle),cy+radius*np.sin(angle)))
+            xy[nc:nc+nw]=rng.uniform([cx+rad,max(0,cy-D)],
+                                    [min(L,cx+8*D),min(H,cy+D)],size=(nw,2))
+        elif spatial not in ('uniform','residual_adaptive'):
+            raise ValueError('spatial must be uniform, focused or residual_adaptive')
     elif region == 'inlet':
         xy=np.column_stack((np.zeros(n),rng.uniform(0,H,n)))
     elif region == 'outlet':
@@ -43,6 +53,6 @@ def sample_bundle(cfg, seed, device, dtype):
     rng=np.random.default_rng(seed)
     p=cfg['problem']; s=cfg['sampling']
     return {
-        k: torch.tensor(points(int(s[k]),k,p,rng), device=device, dtype=dtype)
+        k: torch.tensor(points(int(s[k]),k,p,rng,s.get('spatial','uniform')), device=device, dtype=dtype)
         for k in REGIONS
     }

@@ -1,0 +1,5 @@
+campaign:
+  action: audit
+  output: results/cfd_validation
+  stability_report: results/cfd_validation/stability_consistent.json
+  mesh_report: results/cfd_validation/mesh_study.json

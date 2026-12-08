@@ -1,7 +1,7 @@
 """OpenFOAM ASCII snapshots: cell centres, velocities, kinematic pressure.
 Exported NPZ should preserve cell volumes and a verified converged CFD summary.
 """
-import json,re
+import hashlib,json,re
 from pathlib import Path
 import numpy as np
 
@@ -16,20 +16,35 @@ def read_field(path,components):
 
 def export_case(case,destination,expected_re=None):
     case=Path(case);meta=json.loads((case/'config_used.json').read_text());report=json.loads((case/'resumo.json').read_text())
+    from cfd.campaign import approved, source_hashes, numeric_times
+    if not approved(case):raise ValueError('Physical approval with mesh/stability evidence is missing or stale')
     if meta['mode']!='steady' or not report.get('completed') or not report.get('steady_converged'):
         raise ValueError('Only converged steady CFD is accepted')
     if expected_re is not None and not np.isclose(meta['reynolds'],expected_re):raise ValueError('Re mismatch')
-    times=sorted((d for d in case.iterdir() if d.is_dir() and d.name!='0' and (d/'U').is_file()),key=lambda d:float(d.name))
+    times=numeric_times(case)
     if not times:raise ValueError('Missing nonzero OpenFOAM output')
     latest=times[-1]
+    if not re.search(r'dimensions\s*\[0 2 -2 0 0 0 0\]',(latest/'p').read_text()):
+        raise ValueError('Expected kinematic OpenFOAM pressure dimensions [0 2 -2 0 0 0 0]')
     xy=read_field(latest/'C',3)[:,:2];uv=read_field(latest/'U',3)[:,:2]
     p=read_field(latest/'p',1)[:,0] # OpenFOAM incompressible kinematic pressure
     vol=read_field(latest/'V',1)[:,0]
     if not (len(xy)==len(uv)==len(p)==len(vol)) or (vol<=0).any():raise ValueError('Invalid CFD arrays')
+    if not len(xy) or not all(np.isfinite(a).all() for a in (xy,uv,p,vol)):
+        raise ValueError('Nonfinite/empty CFD arrays')
+    r=np.hypot(xy[:,0]-meta['center_x'],xy[:,1]-meta['center_y'])
+    if np.any(r<meta['diameter']/2-1e-8) or np.any(xy<0) or np.any(xy[:,0]>meta['length']) or np.any(xy[:,1]>meta['height']):
+        raise ValueError('Cell centre outside fluid domain')
     x=np.column_stack((xy,np.full(len(xy),meta['reynolds'])))
     target=np.column_stack((uv,p))
     destination=Path(destination);destination.parent.mkdir(parents=True,exist_ok=True)
-    np.savez_compressed(destination,x=x,y=target,vol=vol,re=meta['reynolds'])
+    if destination.exists():raise FileExistsError(f'Refusing to overwrite {destination}')
+    provenance={'approved':True,'pressure':'kinematic','source_hashes':source_hashes(case),
+                'physical_review_sha256':hashlib.sha256((case/'physical_review.json').read_bytes()).hexdigest(),
+                'geometry':{k:meta[k] for k in ('length','height','center_x','center_y','diameter','mean_velocity','density')}}
+    with destination.open('xb') as f:
+        np.savez_compressed(f,x=x,y=target,vol=vol,re=meta['reynolds'],provenance=json.dumps(provenance,sort_keys=True))
+    destination.with_suffix('.npz.sha256').write_text(hashlib.sha256(destination.read_bytes()).hexdigest()+'\n')
     return len(x)
 
 def load_cases(folder,Re_values,points,seed):

@@ -9,10 +9,10 @@ problem:
     mean_velocity: 0.2
     density: 1.0
   reynolds:
-    range: [10.0, 40.0]
-    cfd_train: [10, 20, 30, 40]
-    validation: [15, 25, 35]
-    test: [12, 22, 32, 38]
+    range: [10.0, 50.0]
+    cfd_train: [10, 20, 30, 40, 50]
+    validation: [15, 25, 35, 45]
+    test: [12, 22, 32, 38, 48]
     collocation: train_discrete   # train_discrete | uniform
   pressure: kinematic           # OpenFOAM p = physical p/rho, m^2/s^2
 sampling:

@@ -4,6 +4,7 @@ from pathlib import Path
 import csv, random, time
 import numpy as np
 import torch
+from tqdm.auto import tqdm
 from method.flow import FlowNet
 from optimize.losses import KEYS,loss_parts
 from utils.config import validate,write_json
@@ -31,10 +32,9 @@ def train(cfg,out,smoke=False):
         raise FileExistsError(f'{out} exists. Never overwrite an experiment; move it manually.')
     cfg=__import__('copy').deepcopy(cfg)
     if smoke:
-        cfg['training'].update(steps=2,log_every=1,checkpoint_every=0)
+        cfg['training'].update(steps=2,log_every=1,checkpoint_every=1)
         cfg['sampling'].update(interior=4,inlet=4,outlet=4,walls=4,cylinder=4)
         cfg['data']['count_per_re']=0
-        cfg['scrambling']['enabled']=False
     t=cfg['training']; seed=int(t['seed'])
     random.seed(seed);np.random.seed(seed);torch.manual_seed(seed)
     if torch.cuda.is_available():torch.cuda.manual_seed_all(seed)
@@ -67,9 +67,12 @@ def train(cfg,out,smoke=False):
     if score0 is not None:
         scramble_series.append({'step':0,'operator_size':score0['operator_size']})
     fields=['step','total',*KEYS,'lr']
-    with (out/'history.csv').open('w',newline='') as f:
+    with (out/'history.csv').open('w',newline='') as f, tqdm(
+        range(1,int(t['steps'])+1), total=int(t['steps']),
+        desc=out.name, unit='passo', dynamic_ncols=True,
+    ) as progress:
         writer=csv.DictWriter(f,fieldnames=fields);writer.writeheader()
-        for step in range(1,int(t['steps'])+1):
+        for step in progress:
             if bundle is None or (step>1 and cfg['sampling']['resample_every'] and
                                   (step-1)%int(cfg['sampling']['resample_every'])==0):
                 bundle=sample_bundle(cfg,int(cfg['sampling']['seed'])+seed*100003+step,
@@ -78,15 +81,19 @@ def train(cfg,out,smoke=False):
             loss,parts=loss_parts(net,cfg,bundle,data)
             if not torch.isfinite(loss):raise FloatingPointError(f'Non-finite loss at step {step}')
             loss.backward()
+            if any(p.grad is not None and not torch.isfinite(p.grad).all()
+                   for p in net.parameters()):
+                raise FloatingPointError(f'Non-finite gradient at step {step} on {device}')
             opt.step()
             if scheduler is not None:scheduler.step()
             row={'step':step,'total':float(loss.detach().cpu()),'lr':opt.param_groups[0]['lr']}
             row.update({k:float(v.detach().cpu()) for k,v in parts.items()})
             writer.writerow(row)
             last_loss=row['total']
-            if step==1 or step%int(t['log_every'])==0 or step==t['steps']:
+            progress.set_postfix(loss=f'{last_loss:.5g}', lr=f'{row["lr"]:.3g}', refresh=False)
+            log_every=int(t['log_every'])
+            if step==1 or (log_every and step%log_every==0) or step==t['steps']:
                 f.flush()
-                print(f"{out.name}: {step}/{t['steps']} loss={last_loss:.5g} lr={row['lr']:.3g}",flush=True)
             every=int(cfg['scrambling'].get('compute_every',0))
             if every>0 and score0 is not None and step%every==0:
                 sc=measure(net.quantum_layer,cfg['scrambling']['readout'])

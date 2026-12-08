@@ -1,0 +1,11 @@
+campaign:
+  action: ablations
+  group: all
+  seeds:
+  - 42
+  steps: 2500
+  device: mps
+  resume: true
+  output_root: results/classical_ablations/pilots2500
+  stage: pilot
+  require_cfd: false

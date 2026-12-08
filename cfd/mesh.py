@@ -42,4 +42,13 @@ def geometry(c):
               'Physical Surface("walls")={top[],bottom[]};','Physical Surface("cylinder")={cylinder[]};',
               'Physical Surface("frontAndBack")={front[],back[]};','Physical Volume("fluid")={volumes[]};',
               f'Mesh.MeshSizeMin={hc}; Mesh.MeshSizeMax={hf}; Mesh.Algorithm=6; Mesh.MshFileVersion=2.2;']
+    if c.get('mesh_wake'):
+        # A common wake box for every Re; the O-grid itself stays transfinite.
+        lines += ['Field[1] = Box;', f'Field[1].VIn = {c["mesh_wake"]};',
+                  f'Field[1].VOut = {hf};', f'Field[1].XMin = {cx};',
+                  f'Field[1].XMax = {min(L,cx+c.get("wake_length_diameters",10)*D)};',
+                  f'Field[1].YMin = {max(0,cy-D)};',
+                  f'Field[1].YMax = {min(H,cy+D)};',
+                  f'Field[1].ZMin = {-z};',f'Field[1].ZMax = {2*z};',
+                  'Background Field = 1;']
     return '\n'.join(lines)+'\n'
