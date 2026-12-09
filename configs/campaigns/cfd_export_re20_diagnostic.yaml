@@ -1,0 +1,5 @@
+campaign:
+  action: export
+  re: [20]
+  diagnostic: true
+  config: configs/classical_cfd_re20_diagnostic.yaml

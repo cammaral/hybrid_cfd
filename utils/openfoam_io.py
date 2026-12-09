@@ -14,12 +14,19 @@ def read_field(path,components):
     if len(v)!=int(m[1])*components:raise ValueError(f'Invalid length: {path}')
     return v.reshape(-1,components)
 
-def export_case(case,destination,expected_re=None):
+def export_case(case,destination,expected_re=None,*,diagnostic=False):
     case=Path(case);meta=json.loads((case/'config_used.json').read_text());report=json.loads((case/'resumo.json').read_text())
     from cfd.campaign import approved, source_hashes, numeric_times
-    if not approved(case):raise ValueError('Physical approval with mesh/stability evidence is missing or stale')
+    is_approved=approved(case)
+    if not is_approved and not diagnostic:raise ValueError('Physical approval with mesh/stability evidence is missing or stale')
     if meta['mode']!='steady' or not report.get('completed') or not report.get('steady_converged'):
         raise ValueError('Only converged steady CFD is accepted')
+    if diagnostic:
+        imbalance=report.get('relative_mass_imbalance')
+        if imbalance is None or not np.isfinite(imbalance) or imbalance>1e-4:
+            raise ValueError('Diagnostic CFD requires a finite mass imbalance <= 1e-4')
+        if Path(destination).resolve().parent==Path('data/cfd').resolve():
+            raise ValueError('Diagnostic snapshots require a separate data directory')
     if expected_re is not None and not np.isclose(meta['reynolds'],expected_re):raise ValueError('Re mismatch')
     times=numeric_times(case)
     if not times:raise ValueError('Missing nonzero OpenFOAM output')
@@ -39,8 +46,9 @@ def export_case(case,destination,expected_re=None):
     target=np.column_stack((uv,p))
     destination=Path(destination);destination.parent.mkdir(parents=True,exist_ok=True)
     if destination.exists():raise FileExistsError(f'Refusing to overwrite {destination}')
-    provenance={'approved':True,'pressure':'kinematic','source_hashes':source_hashes(case),
-                'physical_review_sha256':hashlib.sha256((case/'physical_review.json').read_bytes()).hexdigest(),
+    provenance={'approved':is_approved and not diagnostic,'diagnostic_only':diagnostic,
+                'pressure':'kinematic','source_hashes':source_hashes(case),
+                'physical_review_sha256':hashlib.sha256((case/'physical_review.json').read_bytes()).hexdigest() if is_approved else None,
                 'geometry':{k:meta[k] for k in ('length','height','center_x','center_y','diameter','mean_velocity','density')}}
     with destination.open('xb') as f:
         np.savez_compressed(f,x=x,y=target,vol=vol,re=meta['reynolds'],provenance=json.dumps(provenance,sort_keys=True))

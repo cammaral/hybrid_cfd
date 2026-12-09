@@ -17,6 +17,7 @@ def main(argv=None):
     p.add_argument('--case-root',type=Path,default=Path('cases'))
     p.add_argument('--re',nargs='*',type=float)
     p.add_argument('--check-only',action='store_true')
+    p.add_argument('--diagnostic',action='store_true',help='Exploratory converged CFD only; separate data directory, no physical approval')
     a=p.parse_args(argv);cfg=load(a.common,a.config);rs=cfg['problem']['reynolds']
     res=a.re or sorted(set(rs['cfd_train']+rs['validation']+rs['test']))
     rows=[];failed=False
@@ -28,8 +29,8 @@ def main(argv=None):
                 result='verified_existing'
             elif a.check_only:raise FileNotFoundError(f'{out}: missing reference')
             else:
-                if not approved(case):raise ValueError('Missing/stale physical approval: mesh independence and steady stability required')
-                ensure_fields(case);export_case(case,out,re);result='exported'
+                if not a.diagnostic and not approved(case):raise ValueError('Missing/stale physical approval: mesh independence and steady stability required')
+                ensure_fields(case);export_case(case,out,re,diagnostic=a.diagnostic);result='exported_diagnostic' if a.diagnostic else 'exported'
             rows.append({'reynolds':re,'status':result,'file':str(out)})
         except Exception as e:
             failed=True;rows.append({'reynolds':re,'status':'refused','error':str(e)})

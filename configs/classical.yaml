@@ -1,13 +1,15 @@
 # Usar como complemento de configs/common.yaml para a baseline clássica.
-# Mesmo problema físico e loss do experimento de scrambling.
+# Default v2: arquitetura/orçamento inspirados em Naderibeni et al. (2024).
+# Adaptação estacionária sem Fourier features; NÃO é reprodução do artigo.
+# Proveniência e diferenças: docs/LITERATURE_BASELINE.md.
 model:
   method: MLP
-  hidden: 64
-  base_blocks: 3
+  hidden: 100
+  base_blocks: 7
   activation: tanh
   input_normalization: minmax
 sampling:
-  interior: 4096
+  interior: 8192
   inlet: 128
   outlet: 128
   walls: 256
@@ -19,10 +21,10 @@ sampling:
   candidate_factor: 4
 training:
   seed: 42
-  steps: 2500
+  steps: 30000
   learning_rate: 0.001
   optimizer: adam
-  scheduler: cosine
+  scheduler: none
   min_learning_rate: 0.00001
   log_every: 100
   checkpoint_every: 500

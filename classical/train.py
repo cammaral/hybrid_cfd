@@ -149,7 +149,8 @@ def run_classical(cfg, out, *, resume=False, require_cfd=False):
                 raise ValueError('CFD reference changed since completed run')
             print('[CLASSICAL] Already completed; no change.')
             return json.loads((out/'metrics.json').read_text())
-        if not (out/'checkpoint.pt').is_file(): raise FileNotFoundError('No checkpoint for --resume')
+        if not (out/'checkpoint.pt').is_file() and not (out/'initial.pt').is_file():
+            raise FileNotFoundError('No checkpoint or initial weights for --resume')
     else:
         if out.exists(): raise FileExistsError(f'{out} already exists; use a new --output or --resume')
         out.mkdir(parents=True,exist_ok=False)
@@ -162,10 +163,8 @@ def run_classical(cfg, out, *, resume=False, require_cfd=False):
     opt_cls={'adam':torch.optim.Adam,'adamw':torch.optim.AdamW}[training.get('optimizer','adam').lower()]
     opt=opt_cls(net.parameters(), lr=float(training['learning_rate']),
                 weight_decay=float(training.get('weight_decay',0)))
-    sched_name=str(training.get('scheduler','none')).lower()
-    scheduler=(torch.optim.lr_scheduler.CosineAnnealingLR(opt, int(training['steps']),
-                eta_min=float(training.get('min_learning_rate',1e-5))) if sched_name=='cosine' else None)
-    if sched_name not in ('cosine','none'):raise ValueError('Unsupported schedule')
+    from classical.strategies import make_scheduler
+    scheduler=make_scheduler(opt,training)
     if not resume:
         write_json(out/'config_used.json',cfg)
         _save_atomic(net.state_dict(),out/'initial.pt')
@@ -178,7 +177,14 @@ def run_classical(cfg, out, *, resume=False, require_cfd=False):
     loss_evaluations=0; adaptive_candidates=0; cached_bundle=None; cached_epoch=-1
     start=1; previous_seconds=0.0
     if resume:
-        state=_load_checkpoint(out/'checkpoint.pt',device)
+        if (out/'checkpoint.pt').is_file():
+            state=_load_checkpoint(out/'checkpoint.pt',device)
+        else:
+            # An interruption before the first checkpoint can restart from the
+            # saved initialization; preserve the interrupted history below.
+            net.load_state_dict(torch.load(out/'initial.pt',map_location='cpu',weights_only=True))
+            state=_checkpoint(net,opt,scheduler,cfg,0,best,0.,ref_hashes)
+            print('[CLASSICAL] No checkpoint yet; restarting from saved initial weights.',flush=True)
         if state['references']!=ref_hashes:raise ValueError('CFD reference changed; refusing unsafe resume')
         if int(state['total_steps'])!=int(training['steps']):raise ValueError('Changing total steps on resume is not supported')
         start=int(state['step'])+1;best=state['best'];previous_seconds=float(state['elapsed'])
@@ -197,6 +203,9 @@ def run_classical(cfg, out, *, resume=False, require_cfd=False):
             path=out/filename
             if path.exists():
                 with path.open() as f: reader=csv.DictReader(f); names=reader.fieldnames; rows=list(reader)
+                if any(int(r[step_key])>=start for r in rows):
+                    import shutil
+                    shutil.copy2(path,out/f'history_interrupted_{time.time_ns()}.csv')
                 with path.open('w',newline='') as f:
                     writer=csv.DictWriter(f,fieldnames=names);writer.writeheader()
                     writer.writerows(r for r in rows if int(r[step_key])<start)

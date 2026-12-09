@@ -14,6 +14,7 @@ _ACT = {
     'silu': nn.SiLU,
     'gelu': nn.GELU,
     'softplus': nn.Softplus,
+    'mish': nn.Mish,
     'sine': Sine,
 }
 
@@ -36,6 +37,9 @@ class FlowNet(nn.Module):
         self.method = m['method'].upper()
         self.geometry = g
         self.re_range = problem['reynolds']['range']
+        self.hard_solid_bc = m.get('hard_solid_bc', False)
+        if type(self.hard_solid_bc) is not bool:
+            raise ValueError('hard_solid_bc must be a boolean')
         self.input_normalization = m.get('input_normalization','minmax')
         if self.input_normalization not in ('minmax','diameter','height'):
             raise ValueError('input_normalization must be minmax, diameter or height')
@@ -104,4 +108,15 @@ class FlowNet(nn.Module):
         ), dim=-1)
         pred = self.model(inp)
         U = g['mean_velocity']
+        if self.hard_solid_bc:
+            # Smooth dimensionless factors: zero on both walls and the cylinder.
+            # No sqrt/clamping: derivatives required by Navier–Stokes stay smooth.
+            # Shared output transform for classical and hybrid models; pressure
+            # and the soft inlet/outlet conditions retain their original meaning.
+            yy = points[:, 1]
+            wall = 4.0 * yy * (g['height'] - yy) / g['height']**2
+            radius2 = (g['diameter'] / 2.0)**2
+            r2 = (points[:, 0] - g['center_x'])**2 + (yy - g['center_y'])**2
+            mask = wall * (r2 - radius2) / (r2 + radius2)
+            pred = torch.stack((mask * pred[:, 0], mask * pred[:, 1], pred[:, 2]), dim=-1)
         return torch.stack((U * pred[:, 0], U * pred[:, 1], U**2 * pred[:, 2]), dim=-1)

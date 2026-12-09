@@ -1,0 +1,45 @@
+# Usar como complemento de configs/common.yaml para a baseline clássica.
+# Mesmo problema físico e loss do experimento de scrambling.
+model:
+  method: MLP
+  hidden: 64
+  base_blocks: 3
+  activation: tanh
+  input_normalization: minmax
+sampling:
+  interior: 4096
+  inlet: 128
+  outlet: 128
+  walls: 256
+  cylinder: 256
+  resample_every: 200
+  seed: 1234
+  spatial: uniform
+  adaptive_every: 200
+  candidate_factor: 4
+training:
+  seed: 42
+  steps: 2500
+  learning_rate: 0.001
+  optimizer: adam
+  scheduler: cosine
+  min_learning_rate: 0.00001
+  log_every: 100
+  checkpoint_every: 500
+  evaluate_every: 500
+  evaluate_physics: true
+  device: auto
+  dtype: float32
+  threads: 1
+  weight_decay: 0.0
+  loss_balance:
+    method: fixed
+    every: 100
+  lbfgs_steps: 0
+data:
+  directory: data/cfd
+  count_per_re: 0
+  seed: 2026
+  require_approved: true
+scrambling:
+  enabled: false

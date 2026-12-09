@@ -1,5 +1,11 @@
 # Hybrid CFD Scrambling — projeto reproduzível (baseline clássica v1)
 
+**Acompanhamento dos treinos:** [notebook da campanha](notebooks/acompanhar_campanha.ipynb).
+O runner acrescenta código, métricas e gráficos ao terminar cada configuração;
+o notebook não precisa ficar executando e não usa chamadas ao modelo.
+Para refazer gráficos, selecione o kernel `.venv/bin/python`.
+Dependências opcionais: `python -m pip install -r requirements-notebook.txt`.
+
 Este projeto foi reorganizado a partir do ZIP `hybrid_cfd-main-2.zip`. O objetivo científico futuro é comparar scrambling quântico e treinabilidade em PINNs híbridas para Navier–Stokes 2D variando o número de Reynolds. **A primeira etapa reproduzível é a baseline clássica.** A implementação híbrida original está preservada (`run.py`, `run_sweep.py`, `method/torch_qnn.py`, `method/entanglement.py`, `utils/scrambling.py`), mas seu protocolo definitivo de comparação ainda NÃO foi validado contra a nova baseline.
 
 ## Campanha atual: um runner CFD e um runner PINN
@@ -174,6 +180,23 @@ Isso verifica testes e referências antes de executar somente o grupo de ablaç�
 ## Referências e rastreabilidade
 
 A implementação do protótipo é proveniente do ZIP fornecido pelo projeto. A ideia de scrambling é inspirada em Wu, Zhang e Zhai, *Scrambling ability of quantum neural network architectures*, **Phys. Rev. Research 3**, L032057 (2021), DOI: 10.1103/PhysRevResearch.3.L032057. O projeto CFD também dialoga com Trahan, Loveland e Dent, *Quantum Physics-Informed Neural Networks*, **Entropy 26**, 649 (2024). Nenhuma figura de reprodução do artigo é alegada pronta nesta versão.
+
+## Default clássico baseado na literatura (v2)
+
+O default individual em `configs/classical.yaml` usa 7 camadas de 100 neurônios,
+Tanh, Adam a `1e-3` constante e 30 mil passos. É uma adaptação ao nosso problema,
+com diferenças documentadas em [proveniência e plano](docs/LITERATURE_BASELINE.md).
+Para as três seeds, usar o runner existente:
+
+```sh
+.venv/bin/python run_classical.py --config configs/campaigns/pinn_literature.yaml --dry-run
+.venv/bin/python run_classical.py --config configs/campaigns/pinn_literature.yaml
+```
+
+Resultados v2 ficam em `results/classical_ablations/literature_v2`. A campanha
+histórica `configs/campaigns/pinn.yaml` mantém a baseline v1 arquivada, seus hashes
+e seus 99 resultados. O novo default ainda não resolve nem valida automaticamente
+a conservação de massa; primeiro é necessário medir seus diagnósticos.
 
 ## Atualizar uma pasta `hybrid_cfd` existente sem trocar seu nome
 

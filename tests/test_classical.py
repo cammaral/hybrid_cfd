@@ -118,3 +118,23 @@ def test_resume_interrupted_run_matches_uninterrupted(tmp_path, monkeypatch):
     state_b=torch.load(untouched/'final.pt',weights_only=True)
     for key in state_a:
         assert torch.equal(state_a[key],state_b[key]), key
+
+
+def test_resume_before_first_checkpoint_preserves_history(tmp_path,monkeypatch):
+    import classical.train as module
+    c=config(steps=2);c['training']['checkpoint_every']=500
+    c['data']['directory']=str(tmp_path/'missing')
+    original=module.loss_parts;calls=0
+    def interrupted(*args,**kwargs):
+        nonlocal calls
+        calls+=1
+        if calls==2:raise RuntimeError('before checkpoint')
+        return original(*args,**kwargs)
+    monkeypatch.setattr(module,'loss_parts',interrupted)
+    out=tmp_path/'resume_initial'
+    with pytest.raises(RuntimeError,match='before checkpoint'):run_classical(c,out)
+    monkeypatch.setattr(module,'loss_parts',original)
+    assert not (out/'checkpoint.pt').exists()
+    run_classical(c,out,resume=True)
+    assert len(list(out.glob('history_interrupted_*.csv')))==1
+    assert len((out/'history.csv').read_text().splitlines())==3

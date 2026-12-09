@@ -1,0 +1,2001 @@
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+01
+CADERNO DO PROJETO
+hybrid_cfd
+Física, configurações
+e reprodução de experimentos
+Um guia didático para CFD com OpenFOAM e PINNs clássicas parametrizadas em Reynolds.
+DOMÍNIO
+CAMPANHA
+INICIALIZAÇÕES
+Re = 10-50
+37 variantes / 111 execuções
+Seeds 42, 43 e 44
+Documento de referência e registro de estado
+Capturado em 09/12/2026 00:08:42 UTC-03:00 (São Paulo). O PDF é uma fotografia datada, não um
+painel ao vivo. Na captura: 27 execuções concluídas e 0 referências NPZ disponíveis. Não há
+vencedor físico selecionado.
+Versão 1.0 | Projeto de pesquisa | Texto em português
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+02
+Como usar este manual
+Se você está começando, leia a física, siga o tutorial do capítulo 6 e consulte o catálogo antes de editar um YAML.
+Para rastrear um resultado, comece por sua pasta, abra config_used.json e só depois interprete métricas e figuras.
+Preciso de...
+Onde encontrar
+Entender o problema
+físico
+Capítulos 1 e 2: geometria, Navier-Stokes, Reynolds e condições de contorno.
+Rodar do zero
+Capítulo 6: ambiente, backends, CFD, treinos, retomada e notebook.
+Saber o que cada
+configuração muda
+Capítulos 4 e 5, mais anexos A e B com o conteúdo dos 59 arquivos.
+Entender resultados e
+limitações
+Capítulos 3 e 7: convergência, validação e estado real.
+Recuperar o histórico
+exato
+Capítulo 8: snapshot JSON, hashes, versões Git e pastas imutáveis.
+Três distinções que evitam conclusões erradas
+(1) Um processo terminar não prova acurácia. (2) A loss de treinamento não é o erro CFD. (3) Um
+resultado planejado não é uma execução concluída. Essas distinções são mantidas em todo o
+documento.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+03
+Sumário navegável
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 1
+CADERNO DO PROJETO
+1
+Física, configuraçõese reprodução de experimentos
+2
+Como usar este manual
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 3
+Sumário navegável
+5
+1. O problema físico
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 5
+1.1 O que se quer prever
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 5
+1.2 O significado de Reynolds
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 6
+1.3 As equações que o modelo precisa satisfazer
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 6
+1.4 Pressão: unidade e gauge
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 7
+1.5 Condições de contorno
+8
+2. Como uma PINN aprende essa física
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 8
+2.1 A rede parametrizada
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 8
+2.2 Normalização e regra da cadeia
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 8
+2.3 O que entra na loss
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 9
+2.4 Sementes, pontos e orçamento
+10
+3. CFD: de um caso preparado a uma referência confiável
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 10
+3.1 O encadeamento numérico
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 10
+3.2 O que a malha precisa resolver
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 10
+3.3 Por que Re=50 exige cuidado
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 11
+3.4 Pressão, força e conservação
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 11
+3.5 Exportação que não fabrica dados
+12
+4. Desenho das ablações e critérios de seleção
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 12
+4.1 Treino, validação e teste
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 12
+4.2 Os sete grupos
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 12
+4.3 Orçamentos e fases
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 13
+4.4 O que significa ser mais promissora
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 13
+4.5 A literatura como hipótese, não receita
+14
+5. Como ler e alterar configurações
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 14
+5.1 Dois runners, camadas de YAML
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 14
+5.2 Default de partida
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 15
+5.3 Exemplo real da campanha atual
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 15
+5.4 Mudanças seguras
+16
+6. Tutorial: rodar do zero
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 16
+6.1 Obter a versão certa e preparar o ambiente
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 16
+6.2 CPU, MPS e CUDA
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+04
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 16
+6.3 Smoke antes do treino completo
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 17
+6.4 Ativar OpenFOAM e preparar a campanha CFD
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 17
+6.5 Malha, estabilidade e auditoria
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 17
+6.6 Exportar e validar referências
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 17
+6.7 Planejar e executar ablações
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 18
+6.8 Execução individual: physics-only e physics + data
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 18
+6.9 Retomada sem perder a identidade
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 18
+6.10 Notebook, tabelas e gráficos
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 18
+6.11 Confirmar candidatas e congelar antes do teste
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 19
+6.12 Problemas frequentes
+20
+7. Estado real e histórico de decisões
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 20
+7.1 Fotografia da campanha
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 21
+7.2 Estado dos 14 casos estacionários
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 21
+7.3 Registro de decisões do trabalho
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 22
+7.4 Versões das configurações encontradas no Git
+23
+8. Rastreabilidade e atualização do histórico
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 23
+8.1 O que foi preservado
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 23
+8.2 Como as pastas se relacionam
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 23
+8.3 Como manter um histórico que faça sentido
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 23
+8.4 Código local e patch de reprodução
+25
+Anexo A. Catálogo das 37 variantes
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 25
+Normalização
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 25
+Pesos da loss
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 25
+Amostragem
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 26
+Arquitetura e ativações
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 26
+Otimização
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 26
+Schedulers
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 27
+Quantidade de dados
+28
+Anexo B. Arquivos de configuração completos
+40
+Referências e leituras orientadas
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+05
+1. O problema físico
+1.1 O que se quer prever
+Queremos estimar a velocidade horizontal u, a velocidade vertical v e a pressão cinemática p de um fluido
+incompressível ao atravessar um canal com um cilindro. O cilindro cria gradientes, desvio do escoamento e uma
+esteira que torna a solução espacialmente heterogênea.
+Figura 1. Esquema geométrico e condições de contorno. As setas representam a entrada prescrita, não um campo de velocidade
+simulado.
+Quantidade
+Valor
+Interpretação
+L / H
+2,20 m / 0,41 m
+Comprimento e altura do canal
+Centro do cilindro
+(0,20; 0,20) m
+Levemente fora da linha média y = 0,205 m
+D
+0,10 m
+Diâmetro, usado na definição de Reynolds
+U_mean
+0,20 m/s
+Velocidade média da entrada
+U_max
+0,30 m/s
+Máximo do perfil parabólico
+rho
+1,0 kg/m³
+Densidade de referência
+b, apenas no CFD
+0,01 m
+Espessura de extrusão; uma camada em z, patches empty
+1.2 O significado de Reynolds
+Re compara a importância da inércia com a difusão viscosa. Neste projeto, U_mean e D são mantidos fixos: variar
+Re equivale a variar a viscosidade cinemática nu. Re é adimensional; nu tem unidade m²/s.
+Re
+nu (m²/s)
+10
+0.00200000
+20
+0.00100000
+30
+0.00066667
+40
+0.00050000
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+06
+Re
+nu (m²/s)
+50
+0.00040000
+A definição precisa ser a mesma no OpenFOAM e na PINN. Usar velocidade máxima no lugar da média multiplica o
+Reynolds por 1,5 para este perfil e invalida uma comparação direta com tabelas de literatura.
+1.3 As equações que o modelo precisa satisfazer
+A hipótese estacionária remove a derivada temporal. A hipótese incompressível impõe divergência nula. Sem forças
+de volume, as duas equações de momentum em variáveis primitivas são:
+Subscritos indicam derivadas espaciais. Convecção, gradiente de pressão e difusão viscosa precisam se equilibrar.
+A rede recebe Re como parâmetro, mas as equações não incluem derivadas em relação a Re.
+Exemplo didático: resíduo zero pode ser uma solução inútil
+u = v = 0 e p constante satisfazem as equações no interior. Porém, não satisfazem a entrada não nula.
+Por isso a PINN precisa de condições de contorno e avaliação independente, não apenas de resíduo
+pequeno.
+1.4 Pressão: unidade e gauge
+O campo p de um solver incompressível OpenFOAM é pressão cinemática: p = P/rho, em m²/s². P, em Pa, é
+pressão mecânica. A escala dinâmica q = rho U²/2 é outra grandeza. Mesmo com rho = 1, a coincidência numérica
+não autoriza trocar unidades ou multiplicar pela densidade duas vezes.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+07
+As equações só usam gradientes de p: uma constante aditiva não muda a PDE. A saída p = 0 fixa essa referência.
+Ao avaliar o erro, o código alinha o gauge por uma única constante ponderada pelos volumes; não ajusta inclinação
+ou forma do campo.
+1.5 Condições de contorno
+Fronteira
+OpenFOAM
+PINN
+Entrada
+codedFixedValue parabólico para U; p
+zeroGradient
+Penaliza u - u_in(y) e v
+Paredes / cilindro
+noSlip; p zeroGradient
+Penaliza u e v
+Saída
+U zeroGradient e p fixedValue = 0
+Penaliza p, du/dx e dv/dx
+Frente / fundo
+empty: aproximação 2D
+Não há coordenada z na rede
+A saída adotada é compatível entre as duas implementações deste projeto, mas não é idêntica a toda condição
+do-nothing da literatura. O benchmark DFG Re=20 usa a mesma geometria básica e uma formulação de saída
+específica [1].
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+08
+2. Como uma PINN aprende essa física
+2.1 A rede parametrizada
+A baseline é uma MLP com três camadas ocultas de 64 neurônios e ativação Tanh. Cada camada aplica uma
+transformação linear e uma não linearidade. Os parâmetros theta são ajustados pelo otimizador. Uma única rede
+atende ao intervalo [10,50], em vez de uma rede otimizada exclusivamente em Re=20.
+As derivadas da PDE são obtidas por autograd em coordenadas físicas. O grafo precisa preservar as primeiras e
+segundas derivadas para que o backward da loss chegue aos pesos. Ativações e backends são testados além do
+forward.
+2.2 Normalização e regra da cadeia
+A normalização padrão coloca as entradas em faixas controladas. As variantes por diâmetro e por altura mudam
+somente a transformação espacial de entrada. As saídas retornam a unidades físicas antes do cálculo das
+derivadas; o autograd aplica a regra da cadeia. Não se pode normalizar x e depois esquecer o fator de escala em
+du/dx.
+Os resíduos de momentum são divididos por U²/D e a continuidade por U/D. Se as coordenadas fossem escritas em
+unidades de D e as velocidades em U, a difusão da PDE adimensional teria coeficiente 1/Re. A0 já tem essas
+escalas de saída e resíduo: não é uma loss crua em unidades SI.
+2.3 O que entra na loss
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+09
+Família
+Termos registrados
+Peso base
+PDE
+pde_u, pde_v, continuity
+1 por componente
+Contorno
+inlet, outlet, walls, cylinder
+0,5 por componente
+Dados opcionais
+data_u, data_v, data_p
+1 por componente
+Cada termo usa média, não soma. Portanto, aumentar a quantidade de dados não aumenta mecanicamente seu
+peso por um fator N. Ainda muda a cobertura, a variância do gradiente e o custo por passo. A PINN physics-only
+tem count_per_re = 0, mas sua escolha de checkpoint pode ser assistida por CFD de validação.
+2.4 Sementes, pontos e orçamento
+A campanha usa seeds de treinamento 42,43,44. A seed de colocação é 1234 e a seed dos dados é 2026. Como
+esses controles são independentes, as três seeds de rede comparam inicializações usando pontos pareados. Eles
+não significam três geometrias diferentes ou três novas simulações CFD.
+Um passo aqui é uma atualização do otimizador usando o lote ativo. O termo época não corresponde
+necessariamente a uma passagem por um conjunto fixo, pois a colocação pode mudar. O orçamento atual é 2.500
+passos por configuração e seed, mais refinamento L-BFGS apenas na variante E5.
+Treinabilidade e acurácia são perguntas diferentes
+Uma configuração pode reduzir a loss rapidamente e ainda errar a esteira ou o campo de pressão. Outra
+pode custar mais por passo, mas atingir menor erro CFD. Por isso se registram tempo, avaliações,
+resíduos, contornos e métricas de campo separadamente.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+10
+3. CFD: de um caso preparado a uma
+referência confiável
+3.1 O encadeamento numérico
+O Gmsh gera a malha; gmshToFoam converte a malha; checkMesh verifica qualidade e topologia; simpleFoam
+resolve a hipótese estacionária; postProcess escreve centros e volumes. pimpleFoam é usado em diagnósticos
+transientes. A conversão para NPZ acontece somente depois dos controles de aprovação.
+Estado
+O que significa
+not_created
+A pasta ainda não foi preparada.
+prepared
+Dicionários e geometria existem, mas isso não comprova execução.
+partially_executed
+Há log/campos intermediários; avaliar retomada.
+failed
+Alguma etapa ou critério numérico falhou.
+numerically_converged_unvalidated
+SIMPLE atingiu a tolerância, mas a aprovação física ainda falta.
+physically_approved
+A revisão de malha/estabilidade e a rastreabilidade correspondem ao caso.
+campaign.json guarda identidade da configuração, hashes de entradas e malha e etapas concluídas. Não se
+reutiliza automaticamente uma pasta quando a configuração mudou. O runner preserva logs, usa lock por caso,
+tenta retomar campos completos e continua outros Re quando um deles falha.
+3.2 O que a malha precisa resolver
+Há O-grid de quadriláteros junto ao cilindro, com escala 0,003 m, e região externa de escala 0,02 m. Uma caixa de
+esteira usa 0,008 m, até xc + 10D e |y-yc| até D. A extrusão 0,01 m tem uma camada em z. O mesmo protocolo de
+malha é usado nos diferentes Re.
+A malha-base tem 13.878 células e passou no checkMesh. Foram comparadas escalas 1,25 / 1 / 0,8 em
+Re=10,30,50. Concordância das duas malhas mais finas é uma triagem de resolução; não é uma demonstração
+automática de GCI ou de regime assintótico.
+Re
+Cd: base vs. fina
+Pressão: base vs. fina
+Estado do estudo
+10
+0,0389%
+0,0950%
+Triagem de resolução passou
+30
+0,0129%
+0,0847%
+Triagem de resolução passou
+50
+Não aceito
+Não aceito
+SIMPLE não convergiu nas três resoluções
+As grandezas de comparação incluem Cd, Cl absoluto, queda de pressão em sondas e u/U na esteira. O fluxo
+discreto de entrada difere do integral analítico em cerca de 0,1134% na malha-base; isso é registrado à parte do
+erro de conservação entrada/saída.
+3.3 Por que Re=50 exige cuidado
+O confinamento é D/H = 0,244 e o cilindro é levemente excêntrico. O início das oscilações depende da geometria,
+perfil de entrada e definição de Reynolds. Trabalhos de estabilidade para cilindros confinados mostram
+dependência com o bloqueio [2]; um limiar de cilindro livre não deve ser transplantado sem verificar as definições.
+SIMPLE é uma iteração para encontrar um estado estacionário. Oscilar entre suas iterações não é, por si só, uma
+série temporal física. Um transiente perturbado ajuda a investigar a estabilidade, mas deve distinguir resposta à
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+11
+perturbação de diferenças entre algoritmos numéricos. O controle sem perturbação foi incluído para essa finalidade.
+Limitação física atual
+Re=45,48,50 não atingiram a tolerância do SIMPLE no orçamento de 8.000 iterações. Esses campos não
+são exportados como referências estacionárias aprovadas. Um transiente quieto em horizonte finito
+também não prova estabilidade por autovalores. Não se mistura um snapshot transiente com uma
+referência estacionária para completar a tabela.
+3.4 Pressão, força e conservação
+OpenFOAM integra fluxos volumétricos em m³/s na lâmina de espessura b. O diagnóstico 2D da PINN usa vazão
+por unidade de espessura, em m²/s. Para forças, Cd e Cl usam a escala rho U_mean² D b/2 no CFD e rho U_mean²
+D/2 por unidade de espessura na PINN. Não compare coeficientes calculados com U_max contra coeficientes
+baseados em U_mean.
+3.5 Exportação que não fabrica dados
+O exportador exige U, p, C e V reais, arrays finitos, volumes positivos, Reynolds correto e centros no fluido. O NPZ
+contém x[N,3] = (x,y,Re), y[N,3] = (u,v,p), vol[N] e proveniência. Um SHA256 externo identifica os bytes exportados.
+require_approved permanece true; require_cfd=false em um piloto não libera dados não aprovados.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+12
+4. Desenho das ablações e critérios de
+seleção
+4.1 Treino, validação e teste
+ Uso
+Reynolds
+Pode entrar na supervisão?
+Treinamento
+10, 20, 30, 40, 50
+Sim, quando CFD estiver aprovado
+Validação
+15, 25, 35, 45
+Não; somente seleção/avaliação
+Teste reservado
+12, 22, 32, 38, 48
+Não; só após congelar a seleção
+Colocação contínua em [10,50] é permitida: pontos físicos sem rótulo não são dados CFD reservados. O loader
+supervisionado continua buscando exclusivamente os Re de treinamento. Este manual não abre campos de teste
+nem resultados de teste da PINN.
+4.2 Os sete grupos
+ Ord
+em
+Grupo
+Variantes
+Pergunta
+1
+Normalização
+3
+O condicionamento das entradas muda a aprendizagem?
+2
+Loss
+3
+O balanço de gradientes/contornos afeta a solução?
+3
+Amostragem
+5
+Onde e quando colocar o mesmo orçamento de pontos?
+4
+Arquitetura
+11
+Qual capacidade/ativação melhora campos e custo?
+5
+Otimização
+6
+Qual LR, otimizador ou refinamento ajuda?
+6
+Scheduler
+4
+Qual perfil de LR funciona com orçamento comparável?
+7
+Dados
+5
+Quanto a supervisão melhora a aprendizagem?
+São 37 variantes, não um produto cartesiano completo. Algumas referências são controles repetidos entre grupos:
+A0, B0, C1, M0, E0, S1 e D0 podem ter os mesmos fatores científicos. E4 e S0 também repetem o caso constante.
+Não conte esses controles como descobertas independentes; remova duplicatas ao escolher candidatas.
+4.3 Orçamentos e fases
+ Fase
+Orçamento
+Critério de avanço
+Infraestrutura
+Smokes curtos e testes de backend
+Código, derivadas e arquivos corretos
+Piloto atual
+2.500 passos x 3 seeds por variante
+Compreender estabilidade/custo; sem alegar acurácia
+CFD
+Confirmação
+autorizada
+Até 3 candidatas x 10.000 passos x 3 seeds
+Requer validação CFD aprovada; máximo 9 execuções
+Teste final
+Uma avaliação por modelo congelado
+Manifesto de seleção e referências reservadas válidas
+O acompanhamento horário foi autorizado para verificar progresso e iniciar uma única fase de confirmação quando
+houver evidência suficiente. Isso não autoriza novas buscas ilimitadas. Na falta de CFD aprovado, a regra é
+registrar o bloqueio e pausar a seleção, preservando o teste.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+13
+4.4 O que significa ser mais promissora
+A métrica primária é a média, nos Re de validação, das MSE ponderadas por volume nas variáveis normalizadas
+u/U, v/U e p/U², após alinhar o gauge de pressão. As três seeds informam média e dispersão. Custo, resíduos,
+massa, contornos e erro na esteira são relatados separadamente. Training loss não escolhe o vencedor.
+Aqui s = (U,U,U²). A ponderação igual é explícita no espaço adimensional. Erros L2 relativos continuam úteis, mas
+podem ser sensíveis a uma componente v muito pequena. A inferência de precisão física requer os campos de
+referência e os demais controles, não apenas esse número agregado.
+4.5 A literatura como hipótese, não receita
+Wang, Teng e Perdikaris motivam investigar o desequilíbrio de gradientes [3]. Wu e colaboradores motivam
+comparar distribuição e renovação dos pontos [4]. O Expert’s Guide reforça condicionamento, protocolos e
+baselines reproduzíveis [5]. Isso justifica testar fatores separadamente, mas não prova que a técnica recomendada
+em outro problema será superior aqui.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+14
+5. Como ler e alterar configurações
+5.1 Dois runners, camadas de YAML
+run_classical.py concentra treinos, grupos de ablação, análise, congelamento e teste final. run_cfd.py concentra
+preparação, simulação, auditoria, malha, estabilidade, exportação e verificação de referências. Novas combinações
+são YAMLs; não se cria um executável científico por variante.
+Camada
+Papel
+configs/common.yaml
+Geometria, Re, escalas e valores comuns
+configs/classical.yaml
+Default da baseline: MLP, pontos, otimização e gates
+configs/ablations/<grupo>/*.yaml
+Delta de um fator em relação à base
+configs/campaigns/*.yaml
+Orquestração: ação, grupos, seeds, orçamento, saída e notebook
+config_used.json de uma run
+Configuração efetivamente resolvida; autoridade para interpretar aquele resultado
+Para treinos clássicos: common é mesclado com classical, depois com o delta da variante, e finalmente com as
+opções da campanha/CLI aplicáveis. O modo parametrizado fixa a interface de três entradas; o hash da
+configuração distingue orçamentos, seeds e fatores. Alterar um YAML atual não muda o significado do
+config_used.json já salvo.
+5.2 Default de partida
+ Chave
+Valor
+Por quê
+model.hidden / base_blocks
+64 / 3
+Capacidade inicial moderada; ainda será
+comparada
+model.activation
+tanh
+Ativação suave de referência
+input_normalization
+minmax
+Condicionamento inicial controlado
+sampling.interior
+4096
+Orçamento ativo por passo
+BC: inlet/outlet/walls/cylinder
+128 / 128 / 256 / 256
+Mesmos orçamentos entre variantes
+sampling.resample_every
+200
+Renova pontos sem aumentar o lote ativo
+training.learning_rate
+0.001
+LR de referência
+training.scheduler / min_learning_rate
+cosine / 0.00001
+Decaimento suave dentro do orçamento
+training.steps
+2500
+Triagem solicitada, não critério de convergência
+checkpoint_every / evaluate_every
+500 / 500
+Retomada e avaliação quando disponível
+data.count_per_re / require_approved
+0 / true
+Physics-only por padrão; gate de dados preservado
+Na campanha, device é mps e seeds são [42,43,44]. No YAML-base, device=auto é portável e training.seed=42 é
+somente o default de uma execução individual. A lista da campanha é que gera as três execuções por variante.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+15
+5.3 Exemplo real da campanha atual
+ campaign:
+  action: ablations
+  group: all
+  seeds:
+  - 42
+  - 43
+  - 44
+  steps: 2500
+  device: mps
+  resume: true
+  output_root: results/classical_ablations/pilots2500
+  stage: pilot
+  require_cfd: false
+  notebook: notebooks/acompanhar_campanha.ipynb
+Piloto sem CFD não equivale a liberação da supervisão
+require_cfd=false permite rodar D0 sem campos de validação. data.require_approved=true continua ativo.
+D1-D4 não são convertidos em D0 quando faltam dados: são recusados e registrados como bloqueados.
+5.4 Mudanças seguras
+Não edite YAMLs base durante uma campanha que ainda os lê. Crie uma variante nova ou uma campanha com
+saída própria. Antes de executar, use --dry-run. Não altere os JSONs efetivos de resultados concluídos. Um
+orçamento novo é outra identidade; não estenda silenciosamente o cosseno de uma execução antiga.
+ # Exemplo: planejar apenas o grupo scheduler
+python run_classical.py \
+  --config configs/campaigns/pinn.yaml \
+  --group scheduler --dry-run
+# Executar o mesmo grupo, usando as seeds do YAML
+python run_classical.py \
+  --config configs/campaigns/pinn.yaml \
+  --group scheduler
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+16
+6. Tutorial: rodar do zero
+6.1 Obter a versão certa e preparar o ambiente
+O caminho mais seguro nesta máquina é usar a pasta hybrid_cfd já existente e criar somente o ambiente virtual.
+Para uma máquina nova, obtenha uma cópia da mesma revisão do código. O endereço de origem é
+https://github.com/cammaral/hybrid_cfd.git.
+A árvore local contém alterações não publicadas
+Commit-base: 4a42ce00918954c9dda61b5050d9f77188b78abd. Estado local com diferenças: sim.
+Um clone da origem pode não conter todos os YAMLs e recursos deste manual. Use o patch histórico e o
+mesmo commit-base, quando disponível; não presuma que o GitHub já recebeu as mudanças.
+# Somente se ainda não existir uma cópia do projeto:
+git clone https://github.com/cammaral/hybrid_cfd.git
+cd hybrid_cfd
+# Se a pasta já existe, entre nela e pule o clone:
+# cd ~/Research/hybrid_cfd
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest -q
+O ambiente observado usou Python 3.14.3 e PyTorch 2.15.0. Os requisitos têm limites mínimos, não um lock
+completo: uma instalação futura pode resolver versões diferentes. Registre python --version, a versão do Torch e o
+dispositivo antes de comparar resultados. Não altere uma instalação que está treinando apenas para copiar um
+número de versão.
+6.2 CPU, MPS e CUDA
+ python run_backend_check.py --method MLP --device cpu
+# Apple Silicon, com acesso ao Metal:
+python run_backend_check.py --method MLP --device mps
+# Somente em máquina com CUDA disponível:
+python run_backend_check.py --method MLP --device cuda
+O diagnóstico verifica forward, derivadas da PDE, backward, gradientes e atualização pelo otimizador. MPS exige
+float32: float64 não é suportado em Metal. auto prioriza CUDA, depois MPS, depois CPU; pedir um backend
+ausente gera erro. Não habilite fallback MPS para esconder operação incompatível. O sandbox do assistente pode
+ocultar Metal, por isso ausência dentro dele não prova ausência de GPU no Mac.
+6.3 Smoke antes do treino completo
+ python run_classical.py --mode parametric \
+  --device mps --smoke \
+  --output results/classical_ablations/smoke_novo
+# No CPU: substitua mps por cpu.
+# Use sempre uma saída nova para um novo smoke.
+O smoke é uma verificação curta de infraestrutura, não uma execução substituta dos 2.500 passos. Ele deve gerar
+config_used.json, history.csv, pesos iniciais/finais, checkpoint e métricas. Uma saída que já existe é protegida
+contra sobrescrita.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+17
+6.4 Ativar OpenFOAM e preparar a campanha CFD
+ command -v gmsh
+command -v gmshToFoam checkMesh simpleFoam postProcess
+# Mac: usar a instalação nativa já existente.
+OF=/opt/homebrew/bin/openfoam
+PY="$(pwd)/.venv/bin/python"
+"$OF" "$PY" run_cfd.py \
+  --config configs/campaigns/cfd.yaml --prepare-only
+# Executar os 14 Reynolds:
+"$OF" "$PY" run_cfd.py --config configs/campaigns/cfd.yaml
+Em Linux/HPC, ative o ambiente OpenFOAM da instalação e use python sem o wrapper do Mac. Gmsh é uma
+ferramenta separada. Os arquivos do gerador visam a família OpenFOAM.com/ESI; valide a sintaxe de uma versão
+diferente antes de uma campanha inteira. Os comandos CFD podem demorar e retornar erro ao final se algum Re
+falhar, mesmo que outros tenham sido concluídos.
+6.5 Malha, estabilidade e auditoria
+ "$OF" "$PY" run_cfd.py --config configs/campaigns/cfd_mesh.yaml
+"$OF" "$PY" run_cfd.py --config configs/campaigns/cfd_stability.yaml
+"$OF" "$PY" run_cfd.py --config configs/campaigns/cfd_stability_low.yaml
+"$OF" "$PY" run_cfd.py --config configs/campaigns/cfd_stability_control.yaml
+"$OF" "$PY" run_cfd.py --config configs/campaigns/cfd_audit.yaml
+Os controles de baixo Re e sem perturbação não mudam a definição do problema: ajudam a interpretar o transiente.
+Diagnósticos parciais precisam ser inspecionados; o código atual recusa reiniciar silenciosamente uma pasta
+transiente parcial. Conserve os arquivos e use outra raiz apenas se a nova execução for justificada. O runner
+principal de casos possui retomada por estágios, mas isso não significa que toda rotina auxiliar retome qualquer
+interrupção.
+Leia results/cfd_validation/cases.csv e os logs dos casos. Aprovação requer evidências compatíveis e hashes
+atuais. O YAML cfd_approve.yaml começa em Re=10 e 30; ele não aprova automaticamente todos os outros Re
+nem resolve o bloqueio de Re=50.
+6.6 Exportar e validar referências
+ python run_cfd.py --config configs/campaigns/cfd_approve.yaml
+python run_cfd.py --config configs/campaigns/cfd_export.yaml
+python run_cfd.py --config configs/campaigns/cfd_references.yaml
+Se a revisão ainda não passar, a recusa é o resultado correto. Não substitua o arquivo por dados sintéticos, não
+marque passed=true manualmente e não desligue require_approved para completar o experimento. Um NPZ válido
+conserva x, y, vol, Re, unidade de pressão, geometria e proveniência. Arquivos antigos sem esses controles não
+são aceitos automaticamente como equivalentes.
+6.7 Planejar e executar ablações
+ # Planejamento completo, sem treinar:
+python run_classical.py --config configs/campaigns/pinn.yaml --dry-run
+# Campanha atual: 3 seeds e 2.500 passos por variante.
+python run_classical.py --config configs/campaigns/pinn.yaml
+# Para escolher um grupo, sem outro executável:
+python run_classical.py --config configs/campaigns/pinn.yaml --group loss
+python run_classical.py --config configs/campaigns/pinn.yaml --group architecture
+python run_classical.py --config configs/campaigns/pinn.yaml --group scheduler
+python run_classical.py --config configs/campaigns/pinn.yaml --group data
+A campanha é sequencial: não é necessário abrir três processos MPS para obter três seeds. As execuções já
+concluídas e compatíveis são reaproveitadas quando resume=true. Antes de iniciar manualmente, confira se não
+existe outro processo da mesma campanha. O notebook não é um lançador de treinamento.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+18
+6.8 Execução individual: physics-only e physics + data
+ # Execução individual com validação exigida:
+python run_classical.py --mode parametric --device mps \
+  --steps 2500 --seed 42 --require-cfd \
+  --output results/classical_ablations/manual_d0_s42
+# Mesmo protocolo, com 64 pontos CFD por Re:
+python run_classical.py --mode parametric --device mps \
+  --steps 2500 --seed 42 --require-cfd \
+  --extra configs/ablations/data/D1_64.yaml \
+  --output results/classical_ablations/manual_d1_s42
+Esses dois comandos exigem referências. Para uma exploração physics-only sem validação disponível, retire
+--require-cfd e mantenha count_per_re=0. No modo campanha, a escolha equivalente fica em campaign.require_cfd
+no YAML. A opção de dados positivos não funciona sem referências aprovadas de treino.
+6.9 Retomada sem perder a identidade
+Para a campanha, repita o comando do YAML, que já tem resume=true. Para uma execução individual, repita
+exatamente as opções e a mesma saída, acrescentando --resume. O código verifica configuração e referências.
+Checkpoints incluem pesos, otimizador, scheduler, RNG e estados das estratégias. Não retome com um total de
+passos diferente.
+Uma interrupção antes do primeiro checkpoint pode reiniciar dos pesos initial.pt; o histórico interrompido é
+preservado. Passos ainda não salvos podem precisar ser repetidos. L-BFGS é um refinamento opcional: sua
+retomada parte do checkpoint Adam, não de uma promessa de continuação da memória interna do L-BFGS.
+6.10 Notebook, tabelas e gráficos
+ python -m pip install -r requirements-notebook.txt
+# Abrir no VS Code ou outro cliente Jupyter:
+# notebooks/acompanhar_campanha.ipynb
+# Selecionar o kernel .venv/bin/python.
+python run_classical.py --config configs/campaigns/pinn_analyze.yaml
+O runner acrescenta um bloco de código, métricas e figura ao concluir uma execução. O notebook não precisa ficar
+rodando e não chama o modelo. Se um editor não recarregar mudanças externas, reabra o arquivo. A visão geral
+manual usa as fontes do projeto; cada bloco identifica variante e seed. Dados de teste reservado não são lidos.
+6.11 Confirmar candidatas e congelar antes do teste
+Depois de obter referências e comparar três seeds, selecione até três configurações científicas distintas, não três
+controles duplicados. Crie um YAML de campanha separado para confirmação, mantendo os fatores da candidata e
+alterando somente orçamento/fase/saída. Exemplo didático para uma candidata A0; este exemplo não afirma que
+A0 já venceu:
+ # Salvar como configs/campaigns/minha_confirmacao.yaml:
+campaign:
+  action: ablations
+  group: normalization
+  variants: [A0_minmax]  # substituir pela candidata revisada
+  seeds: [42, 43, 44]
+  steps: 10000
+  stage: confirmation
+  device: mps
+  require_cfd: true
+  resume: true
+  output_root: results/classical_ablations/confirmation
+  notebook: notebooks/acompanhar_campanha.ipynb
+# Executar somente após criar o YAML e validar as referências:
+python run_classical.py \
+  --config configs/campaigns/minha_confirmacao.yaml
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+19
+Após a decisão, preencha campaign.runs em pinn_selection.yaml com os caminhos finais escolhidos. Use os
+mesmos caminhos em pinn_final_test.yaml. As listas vazias do repositório são deliberadas: não existe vencedor
+selecionado. O primeiro comando congela hashes; o segundo verifica o manifesto e avalia o teste uma única vez.
+ python run_classical.py --config configs/campaigns/pinn_selection.yaml
+python run_classical.py --config configs/campaigns/pinn_final_test.yaml
+Um marcador test_evaluation_started.json impede reutilizar inadvertidamente a avaliação. Se houver falha depois
+de abrir o teste, audite esse marcador e o estado antes de qualquer decisão. Não remova o marcador apenas para
+voltar a escolher hiperparâmetros usando o teste.
+6.12 Problemas frequentes
+ Sintoma
+Ação correta
+MPS unavailable
+Verificar acesso real ao Metal e versão do PyTorch; usar CPU explicitamente apenas se essa
+for a escolha do experimento.
+float64 em MPS
+Usar float32; double não deve ser enviado ao Metal.
+Saída já existe
+Retomar com configuração idêntica ou escolher uma saída nova. Não apagar resultados para
+contornar o aviso.
+CFD ausente/não aprovado
+Rever logs, qualidade e revisão. Manter o experimento supervisionado bloqueado.
+SIMPLE chegou ao limite
+Inspecionar convergência/forças; não confundir término com estabilidade. Uma extensão usa
+outra identidade.
+Notebook sem novidades
+Confirmar que o processo de treino está ativo; reabrir o arquivo ou executar a visão geral
+manual.
+Falha de Gmsh/libiconv no Mac
+Usar o runner que isola variáveis DYLD no subprocesso Gmsh; não trocar bibliotecas do
+sistema às cegas.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+20
+7. Estado real e histórico de decisões
+7.1 Fotografia da campanha
+Captura iniciada em 09/12/2026 00:08:41 e encerrada em 00:08:42, fuso de São Paulo. A campanha continuou em
+segundo plano durante a documentação; números posteriores podem ser diferentes. Não se executou novo
+experimento para produzir este manual.
+Seed
+Concluídas na captura
+42
+19
+43
+4
+44
+4
+Grupo
+Planejadas
+Concluídas
+Parciais
+Aguardam CFD
+Normalização
+9
+9
+0
+0
+Pesos da loss
+9
+5
+1
+0
+Amostragem
+15
+5
+0
+0
+Arquitetura e ativações
+33
+8
+1
+0
+Otimização
+18
+0
+0
+0
+Schedulers
+12
+0
+0
+0
+Quantidade de dados
+15
+0
+0
+12
+Figura 2. À esquerda, históricos reais das seeds concluídas do controle A0. À direita, os perfis de LR configurados para o mesmo
+orçamento: são curvas de definição, não evidência de superioridade.
+Sem escolha de vencedor
+A captura encontrou 0 arquivos NPZ em data/cfd. Não há validação CFD completa que permita afirmar a
+melhor configuração. As losses e os diagnósticos independentes podem informar treinabilidade e
+consistência, mas não substituem o erro de referência.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+21
+7.2 Estado dos 14 casos estacionários
+ Re
+Iteração
+Resíduo máx.
+Erro de massa
+Numérico
+Físico
+10
+1838.0
+9.93e-10
+1.71e-12
+SIMPLE convergiu
+sem aprovação
+12
+1821.0
+9.98e-10
+2.19e-12
+SIMPLE convergiu
+sem aprovação
+15
+1795.0
+9.97e-10
+2.44e-12
+SIMPLE convergiu
+sem aprovação
+20
+1798.0
+9.89e-10
+1.04e-11
+SIMPLE convergiu
+sem aprovação
+22
+1820.0
+9.91e-10
+9.14e-12
+SIMPLE convergiu
+sem aprovação
+25
+1885.0
+9.99e-10
+4.99e-12
+SIMPLE convergiu
+sem aprovação
+30
+2132.0
+9.92e-10
+1.07e-11
+SIMPLE convergiu
+sem aprovação
+32
+2307.0
+1.00e-09
+1.08e-11
+SIMPLE convergiu
+sem aprovação
+35
+2706.0
+9.95e-10
+8.89e-12
+SIMPLE convergiu
+sem aprovação
+38
+3393.0
+9.95e-10
+5.24e-12
+SIMPLE convergiu
+sem aprovação
+40
+4158.0
+9.99e-10
+3.29e-12
+SIMPLE convergiu
+sem aprovação
+45
+8000.0
+6.12e-08
+2.40e-11
+não convergiu
+sem aprovação
+48
+8000.0
+4.06e-03
+4.05e-07
+não convergiu
+sem aprovação
+50
+8000.0
+1.50e-02
+3.47e-06
+não convergiu
+sem aprovação
+Esta tabela mostra controles numéricos e de proveniência, não erros da PINN nos Reynolds reservados. Para
+detalhes atuais, consulte os relatórios consolidados e os arquivos de cada caso.
+7.3 Registro de decisões do trabalho
+ Marco
+Decisão
+Efeito reprodutível
+Backend
+Separar MPS->CPU e conversão double em
+scrambling
+O treino fica no dispositivo escolhido; diagnóstico
+independente na CPU.
+Escopo clássico
+Ampliar [10,40] para [10,50] e treinar em (x,y,Re)
+Novo conjunto de Re; manter configurações efetivas
+antigas nos resultados.
+Interfaces
+Um runner CFD e um runner PINN, variações em
+YAML
+Evita um executável científico por experimento.
+Orçamento
+Smokes curtos antes de pilotos de 2.500 passos
+Smoke não é apresentado como experimento longo.
+Ativações /
+scheduler
+Sete ativações e grupo explícito de quatro
+schedulers
+37 variantes catalogadas, sem busca cartesiana
+completa.
+Seeds
+Passar de uma inicialização para 42,43,44
+111 execuções planejadas; reaproveitar a seed 42.
+Notebook
+Adicionar resultados por evento de conclusão
+Não manter kernel ativo nem gastar tokens para
+redesenhar.
+Continuação
+Checagem horária e até três candidatas com
+10.000 passos/seed
+Só avançar com referência aprovada; preservar teste.
+Esses marcos são um registro operacional, não datas inferidas de commits. O histórico verificável em Git está
+abaixo; o snapshot exato preserva os arquivos desta captura.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+22
+7.4 Versões das configurações encontradas no Git
+ Arquivo
+Data do commit
+Commit
+configs/common.yaml
+2026-12-08T19:18:12-03:00
+4a42ce009189
+configs/common.yaml
+2026-12-08T15:51:40-03:00
+38ee8ad1bf52
+configs/classical.yaml
+2026-12-08T19:18:12-03:00
+4a42ce009189
+configs/campaigns/pinn.yaml
+2026-12-08T19:18:12-03:00
+4a42ce009189
+Data de commit é a data registrada pelo Git, não necessariamente o instante de cada decisão ou treinamento. O
+JSON histórico inclui o texto de cada versão encontrada e o conteúdo local completo. Arquivos ainda não
+commitados aparecem no snapshot local e no patch, não em um histórico Git inventado.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+23
+8. Rastreabilidade e atualização do histórico
+8.1 O que foi preservado
+O snapshot configs_20261209_000841.json contém os 59 arquivos de configuração com texto exato e
+SHA256, o plano das 111 execuções, as configurações efetivas resolvidas, os config_used.json encontrados,
+métricas concluídas, hashes de pesos finais, controles CFD e versões Git. Não carrega campos de teste da PINN.
+Os anexos deste PDF são legíveis para consulta; o JSON é a fonte exata para cópia e auditoria. Algumas linhas
+longas podem ser quebradas visualmente no PDF. Para reproduzir uma run, a configuração efetiva salva nela tem
+precedência sobre um YAML que foi editado depois.
+8.2 Como as pastas se relacionam
+ hybrid_cfd/
+  configs/common.yaml, classical.yaml
+  configs/ablations/<grupo>/<variante>.yaml
+  configs/campaigns/<acao>.yaml
+  cases/re<Re>_steady/             # entradas, malha, campos, logs
+  cases/mesh_study/               # casos do estudo de malha
+  cases/stability_consistent/     # transientes e controles
+  data/cfd/re<Re>.npz             # somente referências aprovadas
+  results/cfd_validation/         # auditorias e evidências
+  results/classical_ablations/
+    pilots2500/<grupo>/<variante>/s<seed>_<hash>/
+    confirmation/                # somente quando autorizada/viável
+    analysis/tables/
+    analysis/figures/
+  notebooks/acompanhar_campanha.ipynb
+  docs/history/                  # snapshots e patch de reprodução
+  output/pdf/                    # este manual
+Uma pasta de treino reúne initial.pt, config_used.json, history.csv, checkpoint.pt, final.pt e metrics.json. best.pt e
+validation_history.jsonl só existem quando houve validação; não se criam arquivos de melhor checkpoint fictícios.
+Na variante E5, lbfgs_history.csv registra o refinamento e suas avaliações.
+8.3 Como manter um histórico que faça sentido
+Antes de mudar um protocolo, salve um novo snapshot datado e anote o motivo. Não altere snapshots antigos. Use
+um novo YAML/identificador para uma hipótese nova. Se for mudar orçamento ou scheduler, não transforme uma
+run antiga em outra. Conserve config_used.json, hashes de referência, seed e ambiente junto dos resultados.
+O renderer em docs/manual/gerar_manual.py apenas transforma um snapshot em PDF. Ele não inicia solvers nem
+treinos. Dependências de documentação ficam separadas do ambiente científico. Para reconstruir este manual, use
+o JSON de histórico como entrada e outro nome de PDF se quiser preservar versões anteriores.
+ # Em um ambiente de documentação com reportlab e matplotlib:
+python docs/manual/gerar_manual.py \
+  docs/history/configs_20261209_000841.json \
+  --output output/pdf/manual_hybrid_cfd.pdf
+8.4 Código local e patch de reprodução
+O repositório está associado ao commit-base informado no capítulo 6, mas há mudanças locais. O arquivo
+worktree_.patch registra diferenças de código/configuração relevantes, inclusive arquivos novos. Ele não contém
+casos CFD, pesos ou resultados de treinamento. O manifesto identifica o patch por SHA256.
+Em uma cópia nova e limpa do mesmo commit-base, verifique o patch antes de aplicar. Se o commit-base não
+estiver acessível na origem, obtenha uma cópia dessa revisão; não force a aplicação sobre outro código. Os
+comandos abaixo são para outra cópia limpa, não para reaplicar as mudanças na pasta ativa:
+ # Só em uma cópia limpa do commit-base correspondente:
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+24
+git checkout 4a42ce00918954c9dda61b5050d9f77188b78abd
+git apply --check docs/history/worktree_20261209_000841.patch
+git apply docs/history/worktree_20261209_000841.patch
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+25
+Anexo A. Catálogo das 37 variantes
+Cada variante é um delta em relação à base descrita no capítulo 5. O conteúdo exato dos arquivos está no anexo B
+e no snapshot. Todas geram três configurações efetivas, uma por seed; a alteração de seed não altera o significado
+do delta.
+Normalização
+ ID do YAML
+O que muda
+Estado na captura
+A0_minmax
+Entradas em minmax; saídas e resíduos já têm escalas físicas
+normalizadas.
+3/3 concluídas
+A1_diameter
+Centraliza x,y no cilindro e divide por D, mantendo regra da cadeia e
+mesma PDE.
+3/3 concluídas
+A2_height
+Centraliza x,y no canal e divide por H; não altera unidades externas.
+3/3 concluídas
+Pesos da loss
+ ID do YAML
+O que muda
+Estado na captura
+B0_original
+Momentum/continuidade = 1; cada termo de contorno = 0,5.
+3/3 concluídas
+B1_equal_bc
+Eleva entrada, saída, paredes e cilindro a peso 1; mantém os demais
+fatores.
+1/3 concluídas
+B2_gradient_ema
+Atualiza/100 passos, EMA 0,9, fatores limitados a 0,1-10 sobre os
+pesos base.
+1/3 concluídas
+Amostragem
+ ID do YAML
+O que muda
+Estado na captura
+C0_fixed
+Mantém os mesmos pontos; resample_every = 0.
+1/3 concluídas
+C1_resample
+Reamostra a cada 200 passos; coincide com o default atual.
+1/3 concluídas
+C2_focused
+50% uniforme + 25% anel + 25% esteira, sem aumentar o número ativo.
+1/3 concluídas
+C3_residual_replace
+Metade uniforme e metade dos maiores resíduos em candidatos 4x;
+atualização/200.
+1/3 concluídas
+C4_continuous_re
+Amostra colocação em [10,50]; a supervisão continua restrita aos Re de
+treino.
+1/3 concluídas
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+26
+Arquitetura e ativações
+ ID do YAML
+O que muda
+Estado na captura
+M0_h64_d3_tanh
+64 neurônios por camada, 3 camadas ocultas, Tanh.
+1/3 concluídas
+M1_h32
+Muda somente a largura para 32.
+1/3 concluídas
+M2_h128
+Muda somente a largura para 128.
+1/3 concluídas
+M3_d2
+Muda somente para duas camadas ocultas.
+1/3 concluídas
+M4_d4
+Muda somente para quatro camadas ocultas.
+1/3 concluídas
+M5_silu
+Troca somente a ativação; mesma inicialização linear de referência.
+1/3 concluídas
+M6_sine
+Seno comum; não é uma arquitetura SIREN com inicialização especial.
+1/3 concluídas
+M7_gelu
+Troca somente a ativação por GELU.
+1/3 concluídas
+M8_softplus
+Troca somente a ativação por Softplus.
+0/3 concluídas
+M9_sigmoid
+Troca somente a ativação por Sigmoid.
+0/3 concluídas
+M10_mish
+Troca somente a ativação por Mish.
+0/3 concluídas
+Otimização
+ ID do YAML
+O que muda
+Estado na captura
+E0_adam_lr1e3
+Controle do grupo de otimização, com scheduler cossenoidal.
+0/3 concluídas
+E1_lr1e4
+Reduz somente o LR inicial; o mínimo continua 1e-5.
+0/3 concluídas
+E2_lr3e4
+LR inicial intermediário; demais condições iguais.
+0/3 concluídas
+E3_adamw
+AdamW com weight_decay = 1e-4; regularização é parte do fator
+estudado.
+0/3 concluídas
+E4_no_scheduler
+Mantém LR constante; repete o controle S0 de outro grupo.
+0/3 concluídas
+E5_lbfgs
+Após 2.500 passos Adam, 50 chamadas externas de L-BFGS; closures
+e custo separados.
+0/3 concluídas
+Schedulers
+ ID do YAML
+O que muda
+Estado na captura
+S0_constant
+Mantém 1e-3 por todo o orçamento.
+0/3 concluídas
+S1_cosine
+CosineAnnealingLR: 1e-3 até 1e-5.
+0/3 concluídas
+S2_step
+StepLR em intervalos floor(T/3); gamma calculado para terminar em
+1e-5.
+0/3 concluídas
+S3_exponential
+ExponentialLR com gamma = (LR_min/LR_inicial)^(1/T).
+0/3 concluídas
+S2 usa intervalo 833 no orçamento de 2.500: reduções em 833, 1.666 e 2.499. Os decaimentos cosseno, degrau e exponencial
+compartilham LR inicial/final; o constante é o controle sem decaimento.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+27
+Quantidade de dados
+ ID do YAML
+O que muda
+Estado na captura
+D0_0
+Sem dados CFD na loss; seleção ainda pode ser assistida por CFD de
+validação.
+0/3 concluídas
+D1_64
+64 pontos por Re; 320 pontos no total dos cinco Re de treino.
+0/3 concluídas
+D2_256
+256 pontos por Re; 1.280 no total.
+0/3 concluídas
+D3_1024
+1.024 pontos por Re; 5.120 no total.
+0/3 concluídas
+D4_4096
+4.096 pontos por Re; 20.480 no total. Requer referências aprovadas.
+0/3 concluídas
+N refere-se a pontos por Reynolds de treinamento. Nenhum Re de validação ou teste entra na supervisão. Na captura, as variantes
+positivas aguardam referências; elas não contam como executadas.
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+28
+Anexo B. Arquivos de configuração
+completos
+Este inventário cobre todos os YAML/JSON encontrados em configs, inclusive legados. Os arquivos são
+classificados para evitar misturar esquemas. Os fragmentos aqui são exatamente os do snapshot, com quebras
+visuais em linhas longas. SHA256 completo e texto sem quebra artificial estão no JSON histórico.
+configs/classical.yaml
+BASE / FÍSICA / CFD
+SHA256: 43f3350462ca4ee8dd28db4fb9f36671d222c040fee1e6c8ee5ba2c2bff91f55
+ # Usar como complemento de configs/common.yaml para a baseline clássica.
+# Mesmo problema físico e loss do experimento de scrambling.
+model:
+  method: MLP
+  hidden: 64
+  base_blocks: 3
+  activation: tanh
+  input_normalization: minmax
+sampling:
+  interior: 4096
+  inlet: 128
+  outlet: 128
+  walls: 256
+  cylinder: 256
+  resample_every: 200
+  seed: 1234
+  spatial: uniform
+  adaptive_every: 200
+  candidate_factor: 4
+training:
+  seed: 42
+  steps: 2500
+  learning_rate: 0.001
+  optimizer: adam
+  scheduler: cosine
+  min_learning_rate: 0.00001
+  log_every: 100
+  checkpoint_every: 500
+  evaluate_every: 500
+  evaluate_physics: true
+  device: auto
+  dtype: float32
+  threads: 1
+  weight_decay: 0.0
+  loss_balance:
+    method: fixed
+    every: 100
+  lbfgs_steps: 0
+data:
+  directory: data/cfd
+  count_per_re: 0
+  seed: 2026
+  require_approved: true
+scrambling:
+  enabled: false
+configs/common.yaml
+BASE / FÍSICA / CFD
+SHA256: d88ff89f41e7d2673a83e686e4b14f9ac6b5f4d895c30503235a0753f87033cd
+ # 2D stationary incompressible flow past a cylinder. One model for (x,y,Re).
+problem:
+  geometry:
+    length: 2.2
+    height: 0.41
+    center_x: 0.2
+    center_y: 0.2
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+29
+    diameter: 0.1
+    mean_velocity: 0.2
+    density: 1.0
+  reynolds:
+    range: [10.0, 50.0]
+    cfd_train: [10, 20, 30, 40, 50]
+    validation: [15, 25, 35, 45]
+    test: [12, 22, 32, 38, 48]
+    collocation: train_discrete   # train_discrete | uniform
+  pressure: kinematic           # OpenFOAM p = physical p/rho, m^2/s^2
+sampling:
+  interior: 1024
+  inlet: 64
+  outlet: 64
+  walls: 64
+  cylinder: 64
+  resample_every: 500
+  seed: 2026
+data:
+  directory: data/cfd
+  count_per_re: 0              # zero = physics-only; CFD only for validation
+  seed: 2026
+training:
+  seed: 42
+  steps: 10000
+  learning_rate: 0.001
+  scheduler: cosine
+  min_learning_rate: 0.00001
+  log_every: 100
+  checkpoint_every: 1000
+  optimizer: adam
+  device: auto                 # cpu | cuda | mps | auto
+  dtype: float32              # float32 | float64 (no float64 on MPS)
+  threads: 1
+  evaluate_test: false           # test only after model selection, via run_evaluate.py
+loss_weights:
+  pde_u: 1.0
+  pde_v: 1.0
+  continuity: 1.0
+  inlet: 0.5
+  outlet: 0.5
+  walls: 0.5
+  cylinder: 0.5
+  data_u: 1.0
+  data_v: 1.0
+  data_p: 1.0
+scrambling:
+  enabled: true
+  readout: all                # all | q0
+  compute_every: 0            # initial + final only; 0 disables intermediate
+  max_qubits_exact: 8
+configs/equation.yaml
+LEGADO - esquema anterior; não usar como base da campanha atual
+SHA256: c345ca9d6c4d028d8cb3adcebe7ac5093b5bc42bc3b946b501e3d5c6c96a1aa7
+ # Unidades SI. Re = velocidade média * diâmetro / viscosidade cinemática.
+reynolds: 20.0
+mode: steady              # steady | transient
+mean_velocity: 0.2
+density: 1.0
+length: 2.2
+height: 0.41
+center_x: 0.2
+center_y: 0.2
+diameter: 0.1
+end_time: 40.0               # segundos; usado apenas no transiente
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+30
+configs/experiment.yaml
+HÍBRIDO - preservado; não é a configuração padrão clássica
+SHA256: d1778beb46732f8e1039dc69a263c38c5cf4c71ab7340dc01e0678d0b54869de
+ # Main experimental conditions, same architecture family as the Black-Scholes code.
+model:
+  method: HSWAP              # MLP | HSWAP
+  topology: pre              # BSE HybridCQN: classical -> quantum -> linear output
+  hidden: 64
+  base_blocks: 3             # classical MLP depth before the circuit
+  activation: tanh
+  n_qubits: 8
+  n_layers: 3                # 3 StronglyEntanglingLayers, exactly as BSE
+  circuit_type: strong       # RX / Rot / CNOT; no SU(4)
+  range_pattern: brick       # brick | chain | lambda | hyperbolic | supercube | original
+  data_reuploading: false
+  reupload_layers: null
+  freeze_quantum: false
+controls:
+  # Three seeds, frozen and trainable with paired initialization.
+  seeds: [42, 43, 44]
+  modes: [frozen, trainable]
+  range_patterns: [brick, chain, lambda, hyperbolic, supercube]
+  layers: [3, 4]
+  widths: [64]
+  classical_widths: [32, 64, 128]
+  classical_depths: [3, 4, 5]
+configs/openfoam_template.json
+BASE / FÍSICA / CFD
+SHA256: c354137876e3e53260d6dbfd5ed5e69882152283706c2a061798587a00f9efc6
+ {
+  "reynolds": 20.0,
+  "mode": "steady",
+  "mean_velocity": 0.2,
+  "density": 1.0,
+  "length": 2.2,
+  "height": 0.41,
+  "center_x": 0.2,
+  "center_y": 0.2,
+  "diameter": 0.1,
+  "thickness": 0.01,
+  "mesh_far": 0.02,
+  "mesh_cylinder": 0.003,
+  "mesh_wake": 0.008,
+  "wake_length_diameters": 10.0,
+  "refinement_distance": 0.2,
+  "max_iterations": 8000,
+  "residual_tolerance": 1e-09,
+  "end_time": 40.0,
+  "delta_t": 0.001,
+  "max_delta_t": 0.005,
+  "max_courant": 0.5,
+  "write_interval": 0.5,
+  "mesh_type": "ogrid",
+  "velocity_gradient": "auto"
+}
+configs/pinn.yaml
+LEGADO - esquema anterior; não usar como base da campanha atual
+SHA256: 069f5b22cc944c6c04c2e873c1a414ec6f07ffb6758e0fdcbaaf72b5cc2183a3
+ model:
+  kind: mlp                  # mlp | hybrid | quantum
+  hidden: 64
+  input_normalization: minmax  # minmax | diameter | height
+  blocks: 3                  # hybrid: total de slots, um deles quântico
+  activation: tanh            # tanh | sigmoid | silu | gelu | softplus | sine
+  topology: both              # hybrid: pre | post | both
+  n_qubits: 4
+  n_layers: 2
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+31
+  circuit_type: strong        # basic | strong | hea
+  reuploading: false
+  freeze_quantum: false
+sampling:
+  interior: 4096
+  inlet: 128
+  walls: 256
+  cylinder: 256
+  outlet: 128
+  initial: 128
+  seed: 1234               # independente da inicializacao
+  resample_every: 0         # 0 mantém os mesmos pontos durante todo o treino
+data:
+  case: cases/re20_ogrid_m035_unlimited      # null: sem referência; exige count: 0
+  times: latest              # transient: latest ou lista, ex.: ['0.5', '1', '1.5', '2']
+  count: 0                 # 0 | inteiro | all (todos do conjunto de treino)
+  validation_fraction: 0.1   # selecao de hiperparametros
+  require_volumes: true     # gera V se ausente; exige OpenFOAM nesse caso
+  test_fraction: 0.2         # nunca entra na supervisão
+  seed: 2025                 # partição de dados fixa entre arquiteturas
+training:
+  seed: [42, 43, 44, 45, 46]                   # também aceita lista, ex.: [42, 43, 44]
+  steps: 10000
+  learning_rate: 0.01
+  optimizer: adam             # adam | adamw
+  lr_decay_every: 1000        # 0 desativa a redução
+  lr_decay_factor: 1.2        # divide a taxa por este fator
+  log_every: 100
+  save_every: 500
+  evaluate_physics: true   # diagnosticos independentes ao final
+  evaluate_every: 500      # 0 desativa avaliacoes intermediarias
+  loss_weights:
+    pde_u: 1.0
+    pde_v: 1.0
+    continuity: 1.0
+    inlet: 1.0
+    walls: 1.0
+    cylinder: 1.0
+    outlet: 1.0
+    initial: 1.0
+    data_u: 1.0
+    data_v: 1.0
+    data_p: 1.0
+runtime:
+  jobs: 1                    # treinos simultâneos (1 = sequência)
+  threads_per_job: 1          # threads de CPU de cada treino
+  device: mps                 # cpu | cuda | mps; circuitos: cpu ou cuda
+  dtype: float32              # float32 | float64 (mps: float32)
+  output_dir: results
+# Opcional: todas as combinações destes valores (produto cartesiano).
+# Listas diretamente nos parâmetros também funcionam: hidden: [32, 64].
+sweep: {}
+# Exemplo, substituindo sweep: {}:
+# sweep:
+#   training.seed: [42, 43, 44]
+#   model.hidden: [32, 64]
+#   training.learning_rate: [0.001, 0.003]
+configs/pinn_hybrid_h32_strong_q6_l3_frozen.yaml
+LEGADO - esquema anterior; não usar como base da campanha atual
+SHA256: 0a6ebadea8a3145ef5884fcaa52feb2cd74265e0c1f5349f7d35dcc9938cf84a
+ # Base: MLP h32, 3 blocos, 10.000 passos. Último bloco oculto substituído pelo quântico.
+# pre: duas camadas clássicas de 32 -> projeção 6 -> Strong congelado -> saída linear (u,v,p).
+# Mantém os 256 pontos CFD supervisionados da execução clássica.
+model:
+  kind: hybrid
+  hidden: 32
+  blocks: 3
+  activation: tanh
+  topology: pre
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+32
+  n_qubits: 6
+  n_layers: 3
+  circuit_type: strong
+  reuploading: false
+  freeze_quantum: true
+sampling:
+  interior: 1024
+  inlet: 64
+  walls: 64
+  cylinder: 128
+  outlet: 64
+  initial: 128
+  resample_every: 0
+data:
+  case: cases/re20_ogrid_m035_unlimited
+  times: latest
+  count: 256
+  test_fraction: 0.2
+  seed: 2025
+training:
+  seed:
+  - 42
+  - 43
+  - 44
+  - 45
+  - 46
+  steps: 10000
+  learning_rate: 0.01
+  optimizer: adam
+  lr_decay_every: 1000
+  lr_decay_factor: 1.2
+  log_every: 100
+  save_every: 500
+  loss_weights:
+    pde_u: 1.0
+    pde_v: 1.0
+    continuity: 1.0
+    inlet: 1.0
+    walls: 1.0
+    cylinder: 1.0
+    outlet: 1.0
+    initial: 1.0
+    data_u: 1.0
+    data_v: 1.0
+    data_p: 1.0
+runtime:
+  device: cpu
+  dtype: float32
+  output_dir: results
+  jobs: 1
+  threads_per_job: 1
+sweep: {}
+configs/smoke.yaml
+SMOKE AUXILIAR - não substitui o orçamento científico
+SHA256: 9845184759168df246bfe7efee15fc6fe82fbcea4a799b726cdaaeee59e366c7
+ training:
+  steps: 2
+  log_every: 1
+  checkpoint_every: 0
+sampling:
+  interior: 4
+  inlet: 4
+  outlet: 4
+  walls: 4
+  cylinder: 4
+scrambling:
+  enabled: false
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+33
+configs/campaigns/cfd.yaml
+ORQUESTRAÇÃO
+SHA256: 089c658d713e56fc41f89733b021166f4672d92ca99898b9f22b317ff9b4bdaf
+ campaign:
+  action: run
+  re:
+  - 10
+  - 12
+  - 15
+  - 20
+  - 22
+  - 25
+  - 30
+  - 32
+  - 35
+  - 38
+  - 40
+  - 45
+  - 48
+  - 50
+configs/campaigns/cfd_approve.yaml
+ORQUESTRAÇÃO
+SHA256: 001594b8b2313e96b8079d3798cbe52c0ca86ffb5f84e24a19ee60a40c88109c
+ campaign:
+  action: audit
+  re:
+  - 10
+  - 30
+  approve: true
+  mesh_report: results/cfd_validation/mesh_study.json
+  stability_report: results/cfd_validation/stability_consistent.json
+  output: results/cfd_validation
+configs/campaigns/cfd_audit.yaml
+ORQUESTRAÇÃO
+SHA256: 94c1d7eaeb67ba1c464e32fa7fb501cc7c48784a6ec1765317b20e68213246ff
+ campaign:
+  action: audit
+  output: results/cfd_validation
+  stability_report: results/cfd_validation/stability_consistent.json
+  mesh_report: results/cfd_validation/mesh_study.json
+configs/campaigns/cfd_export.yaml
+ORQUESTRAÇÃO
+SHA256: 28e91f6c0ebbfa2d0b500c1be1e3c8f059a78df7fe6f6f9d860aab634d1bd29f
+ campaign:
+  action: export
+configs/campaigns/cfd_mesh.yaml
+ORQUESTRAÇÃO
+SHA256: e13b3d5193f7465d9892ad1f59e4cea8dd679015f62250e89835854d545efebe
+ campaign:
+  action: mesh_study
+  re:
+  - 10
+  - 30
+  - 50
+  scales:
+  - 1.25
+  - 1.0
+  - 0.8
+  output: results/cfd_validation/mesh_study.json
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+34
+configs/campaigns/cfd_references.yaml
+ORQUESTRAÇÃO
+SHA256: 3a55f0382738aca4e0486f7acdacedb6dc9d5a66d0e93d135016fb242c111624
+ campaign:
+  action: verify_references
+configs/campaigns/cfd_stability.yaml
+ORQUESTRAÇÃO
+SHA256: a4eacdcabcbdab700f33614f113fc80d9380c031d455c653b0bece9e08509e89
+ campaign:
+  action: stability
+  re:
+  - 45
+  - 48
+  - 50
+  end_time: 40.0
+  root: cases/stability_consistent
+  output: results/cfd_validation/stability_consistent.json
+configs/campaigns/cfd_stability_control.yaml
+ORQUESTRAÇÃO
+SHA256: 03e3a82a1c4ad596d5eff34c64eca9ccc2cadb1d23190f0ac78cd07ce56f8d48
+ campaign:
+  action: stability
+  re:
+  - 10
+  end_time: 40.0
+  amplitude: 0.0
+  root: cases/stability_consistent
+  output: results/cfd_validation/stability_consistent.json
+configs/campaigns/cfd_stability_low.yaml
+ORQUESTRAÇÃO
+SHA256: 47655e185a4f4dd8ec96b3a79f74fd117d8da5810d55acb29fde319d8406ce89
+ campaign:
+  action: stability
+  re:
+  - 10
+  - 30
+  end_time: 40.0
+  root: cases/stability_consistent
+  output: results/cfd_validation/stability_consistent.json
+configs/campaigns/pinn.yaml
+ORQUESTRAÇÃO
+SHA256: fd4edd0fb2f0d0a2d6dacac016f4291e1dd235010d004541e1338e32614b5aa6
+ campaign:
+  action: ablations
+  group: all
+  seeds:
+  - 42
+  - 43
+  - 44
+  steps: 2500
+  device: mps
+  resume: true
+  output_root: results/classical_ablations/pilots2500
+  stage: pilot
+  require_cfd: false
+  notebook: notebooks/acompanhar_campanha.ipynb
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+35
+configs/campaigns/pinn_analyze.yaml
+ORQUESTRAÇÃO
+SHA256: b28a7557f098d89cc1e05da0f75a03c96fd4e0270f2bd0107f9e7b50a82dc3b1
+ campaign:
+  action: analyze
+  root: results/classical_ablations
+  table: results/classical_ablations/analysis/tables/summary.csv
+  figure: results/classical_ablations/analysis/figures/loss.png
+configs/campaigns/pinn_final_test.yaml
+ORQUESTRAÇÃO
+SHA256: 787a6a47e847d07ad4625a373a879e6558c487296ab1ee08d44824d65500f089
+ campaign:
+  action: final_test
+  runs: []
+  selection: results/classical_ablations/selection/frozen_selection.json
+  device: mps
+configs/campaigns/pinn_selection.yaml
+ORQUESTRAÇÃO
+SHA256: 1f86eb7ce3e19ee3ca774972ac002c0e2976b6be63ab56139d5350d4df918b94
+ campaign:
+  action: freeze_selection
+  runs: []
+  output: results/classical_ablations/selection/frozen_selection.json
+configs/campaigns/pinn_smoke.yaml
+ORQUESTRAÇÃO
+SHA256: b396a30540123542bd1b704b5906cdbe3f04118fc792e12347e79db4a9f5db5c
+ campaign:
+  action: ablations
+  group: all
+  seeds:
+  - 42
+  smoke: true
+  device: mps
+  resume: true
+  output_root: results/classical_ablations/smoke_mps
+configs/ablations/normalization/A0_minmax.yaml
+DELTA DE ABLAÇÃO
+SHA256: 22a3c28a7517251fb259e90f732f961a99049e7454d3c9e8668d56fcef56b736
+ model:
+  input_normalization: minmax
+configs/ablations/normalization/A1_diameter.yaml
+DELTA DE ABLAÇÃO
+SHA256: 1351747eecdaa41cc9b5ab506d98a7d7a1735939f1a5c689669ddb60b0ff18fc
+ model:
+  input_normalization: diameter
+configs/ablations/normalization/A2_height.yaml
+DELTA DE ABLAÇÃO
+SHA256: 90de16dd15fba691d6c3c68e28200813f719ae4ea0ef60afb7709cb733789480
+ model:
+  input_normalization: height
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+36
+configs/ablations/loss/B0_original.yaml
+DELTA DE ABLAÇÃO
+SHA256: ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356
+ {}
+configs/ablations/loss/B1_equal_bc.yaml
+DELTA DE ABLAÇÃO
+SHA256: 8219e58da2863588d449cf931a74c76fd3df1991ba653b4868f848059c39799c
+ loss_weights:
+  inlet: 1.0
+  outlet: 1.0
+  walls: 1.0
+  cylinder: 1.0
+configs/ablations/loss/B2_gradient_ema.yaml
+DELTA DE ABLAÇÃO
+SHA256: a449865dc750ad2d727a22703426091230b9e2d95df19c7b964dcea6a878a8b8
+ training:
+  loss_balance:
+    method: gradient_ema
+    every: 100
+    ema: 0.9
+    min_factor: 0.1
+    max_factor: 10.0
+configs/ablations/sampling/C0_fixed.yaml
+DELTA DE ABLAÇÃO
+SHA256: ad80061ad99c945fa41c556aeb8af4990334687a46b04533e81e4e82458a4707
+ sampling:
+  resample_every: 0
+configs/ablations/sampling/C1_resample.yaml
+DELTA DE ABLAÇÃO
+SHA256: d332f21a55702dc6f71d383ea9779cfb2f55df52a62385e8b60750a636e531a0
+ sampling:
+  resample_every: 200
+configs/ablations/sampling/C2_focused.yaml
+DELTA DE ABLAÇÃO
+SHA256: 46cf268daa556d64735192495c501e0a87998cba44775615df2e653bb219edfb
+ sampling:
+  spatial: focused
+configs/ablations/sampling/C3_residual_replace.yaml
+DELTA DE ABLAÇÃO
+SHA256: 3a9674a5e0f2fe445f6818024569524b15cbec83d6b822e31066296012fb641a
+ sampling:
+  spatial: residual_adaptive
+  adaptive_every: 200
+  candidate_factor: 4
+configs/ablations/sampling/C4_continuous_re.yaml
+DELTA DE ABLAÇÃO
+SHA256: 658f92abff0568003e3091155e18d38a8ecbb0f27cd09804f05439d89e947d09
+ problem:
+  reynolds:
+    collocation: uniform
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+37
+configs/ablations/architecture/M0_h64_d3_tanh.yaml
+DELTA DE ABLAÇÃO
+SHA256: ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356
+ {}
+configs/ablations/architecture/M1_h32.yaml
+DELTA DE ABLAÇÃO
+SHA256: f75d38971a01c6dea8b09e6fcbd8a316cdbfbad09fbf04c96be003029a7725b5
+ model:
+  hidden: 32
+configs/ablations/architecture/M2_h128.yaml
+DELTA DE ABLAÇÃO
+SHA256: 390dd09fa1dcea70d6ffab0c6f48a3f6de9f0811ade0a0efe4aea33af0b962f8
+ model:
+  hidden: 128
+configs/ablations/architecture/M3_d2.yaml
+DELTA DE ABLAÇÃO
+SHA256: b0ac1c040cd75e909e1cf3a061e3c57782adc037e960c5d25f6a848b5c230986
+ model:
+  base_blocks: 2
+configs/ablations/architecture/M4_d4.yaml
+DELTA DE ABLAÇÃO
+SHA256: 811b637d01747d4800d5ab8c1cd527ca97cad505f1ee6f965e1c09b9f0ade976
+ model:
+  base_blocks: 4
+configs/ablations/architecture/M5_silu.yaml
+DELTA DE ABLAÇÃO
+SHA256: 860768e1abfbd4d2bece0cd92e4e5f90e45606baf7cf16752cfc1fdbb8be93d8
+ model:
+  activation: silu
+configs/ablations/architecture/M6_sine.yaml
+DELTA DE ABLAÇÃO
+SHA256: b02a3cb1bb5411f97fb0b3434d9ae16499a671aa514f8c35ee750b15c129a782
+ model:
+  activation: sine
+configs/ablations/architecture/M7_gelu.yaml
+DELTA DE ABLAÇÃO
+SHA256: 6696dfe305169b0bbead3c3caa5d1c4202a59785c3425f0fc1d6ffee8afcc461
+ model:
+  activation: gelu
+configs/ablations/architecture/M8_softplus.yaml
+DELTA DE ABLAÇÃO
+SHA256: 982390522ecab0d39f082d5bec0ae409c8da75c9ef82484a4e2d58ffe36a6185
+ model:
+  activation: softplus
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+38
+configs/ablations/architecture/M9_sigmoid.yaml
+DELTA DE ABLAÇÃO
+SHA256: db59896ab0a14dbfacb474b15a1347b529b9942208ebe3dc0e96c72d684c3136
+ model:
+  activation: sigmoid
+configs/ablations/architecture/M10_mish.yaml
+DELTA DE ABLAÇÃO
+SHA256: 6c10f1e0b13f44f5ec2720d223dc65558b6c3354845a991ed907fb522317ac48
+ model:
+  activation: mish
+configs/ablations/optimizer/E0_adam_lr1e3.yaml
+DELTA DE ABLAÇÃO
+SHA256: ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356
+ {}
+configs/ablations/optimizer/E1_lr1e4.yaml
+DELTA DE ABLAÇÃO
+SHA256: c8023681c238528535d5273191f65701ad94595708d2e694bb78ce5213471b76
+ training:
+  learning_rate: 0.0001
+configs/ablations/optimizer/E2_lr3e4.yaml
+DELTA DE ABLAÇÃO
+SHA256: 7d686cd9420e9c30068adfc74d3328baa675ff387a479be82a6018e0f8dac5c3
+ training:
+  learning_rate: 0.0003
+configs/ablations/optimizer/E3_adamw.yaml
+DELTA DE ABLAÇÃO
+SHA256: 1bbe17db7d246fbae9d1fc1ca65fe4ca6a8830441494b02e092cd7ba1ab78bba
+ training:
+  optimizer: adamw
+  weight_decay: 0.0001
+configs/ablations/optimizer/E4_no_scheduler.yaml
+DELTA DE ABLAÇÃO
+SHA256: 213a678186ca015414b2f9edda5768883648d82ddc358c12b9087190555cbdf8
+ training:
+  scheduler: none
+configs/ablations/optimizer/E5_lbfgs.yaml
+DELTA DE ABLAÇÃO
+SHA256: 233ee33c41e5b8e7aa5451de55834a1608215737371d63b13b58a9736ec73a89
+ training:
+  lbfgs_steps: 50
+  lbfgs_max_iter: 5
+  lbfgs_history_size: 10
+configs/ablations/scheduler/S0_constant.yaml
+DELTA DE ABLAÇÃO
+SHA256: 213a678186ca015414b2f9edda5768883648d82ddc358c12b9087190555cbdf8
+ training:
+  scheduler: none
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+39
+configs/ablations/scheduler/S1_cosine.yaml
+DELTA DE ABLAÇÃO
+SHA256: ee075d32ee01fe5413b97a7eda85a269e858a2c3b0e895b900433842180467f5
+ training:
+  scheduler: cosine
+configs/ablations/scheduler/S2_step.yaml
+DELTA DE ABLAÇÃO
+SHA256: 1477ecb52194fccbfd2c98610528e9a01b33caf32f41b19e3875dd1927d58d70
+ training:
+  scheduler: step
+configs/ablations/scheduler/S3_exponential.yaml
+DELTA DE ABLAÇÃO
+SHA256: d298e8d7f7098e672df81442af4f0ee19ea2f46742ef298c0ede5dfd9c351c43
+ training:
+  scheduler: exponential
+configs/ablations/data/D0_0.yaml
+DELTA DE ABLAÇÃO
+SHA256: ffda97883c22ec05c75fd5408ff8f13ef59615e5a4526a0079d3fa1e255580bc
+ data:
+  count_per_re: 0
+configs/ablations/data/D1_64.yaml
+DELTA DE ABLAÇÃO
+SHA256: 7ef9103d27a1d228c006cc25129056c9c29f00374e523e722fcf5f10fab6b5f0
+ data:
+  count_per_re: 64
+configs/ablations/data/D2_256.yaml
+DELTA DE ABLAÇÃO
+SHA256: 241fccd4b49eec0ed402827aa5446e7a20c72e24515d612e27bee50fa73bc480
+ data:
+  count_per_re: 256
+configs/ablations/data/D3_1024.yaml
+DELTA DE ABLAÇÃO
+SHA256: 65b270ca5f7ca4108dda108ebb9117156be92f9b39c0d40a35633ec34761bb37
+ data:
+  count_per_re: 1024
+configs/ablations/data/D4_4096.yaml
+DELTA DE ABLAÇÃO
+SHA256: 1e773fd6f56e2785e044cea9c77cde5aff818df069482ff75fe67a9920ebc07a
+ data:
+  count_per_re: 4096
+
+HYBRID_CFD  /  MANUAL E REGISTRO EXPERIMENTAL
+Snapshot 2026-12-09 00:08  |  Re = 10-50
+40
+Referências e leituras orientadas
+[1] FEATFLOW. DFG benchmark 2D-1, Re=20. Geometria, perfil parabólico e definição das condições de contorno.
+https://wwwold.mathematik.tu-dortmund.de/~featflow/en/benchmarks/cfdbenchmarking/flow/dfg_benchmark1_re20.html
+[2] Sahin, M.; Owens, R. G. A numerical investigation of wall effects up to high blockage ratios on two-dimensional
+flow past a confined circular cylinder. Estabilidade dependente de confinamento; não fornece um limiar universal
+para este projeto.
+https://research.itu.edu.tr/en/publications/a-numerical-investigation-of-wall-effects-up-to-high-blockage-rat/
+[3] Wang, S.; Teng, Y.; Perdikaris, P. Understanding and mitigating gradient pathologies in physics-informed neural
+networks. Motivação para investigar gradientes e pesos da loss.
+https://arxiv.org/abs/2001.04536
+[4] Wu, C.; Zhu, M.; Tan, Q.; Kartha, Y.; Lu, L. A comprehensive study of non-adaptive and residual-based adaptive
+sampling for physics-informed neural networks. Motivação para comparar amostragem e orçamento.
+https://arxiv.org/abs/2207.10289
+[5] Wang, S.; Sankaran, S.; Wang, H.; Perdikaris, P. An Expert’s Guide to Training Physics-informed Neural
+Networks. Práticas e ablações reproduzíveis.
+https://arxiv.org/abs/2308.08468
+[6] OpenFOAM Documentation. Case termination. Critérios de parada por resíduos de SIMPLE e controles PIMPLE.
+https://doc.openfoam.com/2212/tools/processing/numerics/solvers/case-termination/
+[7] Raissi, M.; Yazdani, A.; Karniadakis, G. E. Hidden fluid mechanics: Learning velocity and pressure fields from
+flow visualizations. Exemplo de assimilação informada por Navier-Stokes; não é validação desta campanha.
+https://doi.org/10.1126/science.aaw4741
+[8] Wu, Y.; Zhang, P.; Zhai, H. Scrambling ability of quantum neural network architectures. Motivação do projeto
+híbrido futuro, não hipótese alterada nesta campanha clássica.
+https://doi.org/10.1103/PhysRevResearch.3.L032057
+Fontes primárias consultadas para este manual em 09/12/2026. As equações e instruções operacionais foram confrontadas com os
+arquivos da árvore local. Nenhum ganho percentual de outro artigo foi transplantado para os resultados deste projeto.
+Fim do manual. Para conhecer o estado posterior à captura, consulte o notebook e as métricas novas, preservando esta versão como
+histórico.

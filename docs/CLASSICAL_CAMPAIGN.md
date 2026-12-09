@@ -164,7 +164,7 @@ cinco Re de treinamento e quatro de validação aprovados, particularmente Re=45
 
 ## Ablações implementadas por configuração
 
-Os 29 YAMLs em `configs/ablations/` variam um fator por vez em torno da base;
+Os 37 YAMLs em `configs/ablations/` variam um fator por vez em torno da base;
 não são o produto cartesiano de largura×profundidade×ativação×loss×dados.
 
 | Grupo | Variantes |
@@ -172,8 +172,9 @@ não são o produto cartesiano de largura×profundidade×ativação×loss×dados
 | Normalização | A0 minmax atual; A1 centrada em diâmetro; A2 centrada em altura |
 | Loss | B0 original; B1 BC com pesos 1; B2 EMA inversa das normas de gradiente |
 | Amostragem | C0 fixa; C1 reamostra/200; C2 50% uniforme+25% anular+25% esteira; C3 substituição residual adaptativa; C4 Re contínuo |
-| Arquitetura | Base 64×3 Tanh; larguras 32/128; profundidades 2/4; SiLU/Sine |
+| Arquitetura | Base 64×3 Tanh; larguras 32/128; profundidades 2/4; SiLU/Sine/GELU/Softplus/Sigmoid/Mish |
 | Otimização | Adam LR=1e-3/1e-4/3e-4; AdamW decay=1e-4; sem scheduler; Adam+cosseno seguido de L-BFGS opcional |
+| Scheduler | Constante, cosseno, degraus e exponencial; decaimentos com o mesmo LR inicial/final |
 | Dados | D0=0; D1=64; D2=256; D3=1024; D4=4096 pontos por Re de treino |
 
 A0 já tem escala adimensional de saídas e resíduos; não é uma formulação crua
@@ -211,8 +212,7 @@ de campos com restrições Navier–Stokes e dados é ilustrada por
 seu problema de assimilação não substitui a validação desta PINN parametrizada.
 
 1. Infraestrutura: CFD, revisão física, exportação e smokes.
-2. Triagem: 2.500 passos, inicialmente seed 42, um grupo de cada vez; ampliar
-   para três seeds quando existirem referências suficientes e o custo justificar.
+2. Triagem: 2.500 passos por execução, seeds 42,43,44, em todas as variantes; três inicializações por metodologia.
 3. Confirmação: variantes selecionadas, 10.000 passos e seeds 42–46. Comparar
    estatísticas de validação e custo; não escolher a seed mais afortunada.
 4. Final: protocolo escolhido e orçamento suficiente, `stage: final` no YAML.
@@ -347,3 +347,13 @@ usam média, mediana e desvio-padrão amostral; com uma seed, dispersão fica au
 ## Organização da campanha de 2.500 passos
 
 Os resultados atuais ficam em `results/classical_ablations/pilots2500/<grupo>/<variante>/s42_<hash>/`. Configuração, histórico, checkpoint e métricas permanecem juntos por execução. O plano completo está em `analysis/tables/execution_plan.csv`. Os casos CFD brutos ficam em `cases/`; os relatórios físicos consolidados em `results/cfd_validation/`; somente NPZ aprovados vão para `data/cfd/`. Pastas e resultados anteriores foram preservados.
+
+## Ampliação de ativações e schedulers
+
+A campanha agora contém 33 configurações physics-only de 2.500 passos e quatro supervisionadas que aguardam CFD aprovado. Ativações: Tanh, SiLU, Sine, GELU, Softplus, Sigmoid e Mish. O grupo `scheduler` compara LR constante, CosineAnnealing, StepLR e ExponentialLR. Os três decaimentos compartilham LR inicial 1e-3, LR final 1e-5 e orçamento de 2.500 passos. O scheduler constante mantém 1e-3. Todos os demais fatores permanecem fixos nessa comparação.
+
+A ampliação passou por 55 testes focados, incluindo backward da PDE nas novas ativações em CPU/MPS e consistência de retomada dos schedulers. Para executar só esse grupo: `python run_classical.py --config configs/campaigns/pinn.yaml --group scheduler`. O notebook continua sendo atualizado apenas ao concluir cada treino.
+
+## Três seeds por metodologia
+
+A campanha `configs/campaigns/pinn.yaml` usa seeds **42,43,44** e 2.500 passos por seed. As 37 variantes correspondem a 111 execuções: 99 physics-only e 12 supervisionadas condicionadas a CFD aprovado. Os resultados da seed 42 são preservados e reutilizados. Pastas, blocos do notebook e gráficos identificam cada seed. A confirmação posterior com cinco seeds continua sendo uma fase separada.

@@ -1,6 +1,7 @@
 import copy
 import torch
 import numpy as np
+import pytest
 from utils.config import load
 from method.flow import FlowNet
 from method.entanglement import layer_edges, TOPOLOGIES
@@ -8,6 +9,29 @@ from equation.navier_stokes import residual
 from utils.scrambling import measure,operator_size_from_unitary
 from optimize.losses import loss_parts
 from utils.sampling import sample_bundle,points
+
+
+@pytest.mark.parametrize('method',['MLP','HSWAP'])
+def test_hard_solid_boundaries_and_pde_gradients(method):
+    cfg=load()
+    cfg['model'].update(method=method,hidden=6,base_blocks=2,n_qubits=3,n_layers=1,
+                        range_pattern='original',hard_solid_bc=False)
+    soft=FlowNet(cfg,torch.device('cpu'),torch.float64)
+    cfg['model']['hard_solid_bc']=True
+    hard=FlowNet(cfg,torch.device('cpu'),torch.float64)
+    hard.load_state_dict(soft.state_dict())
+    g=cfg['problem']['geometry'];angle=torch.arange(64,dtype=torch.float64)*(2*np.pi/64)
+    cylinder=torch.stack((g['center_x']+g['diameter']/2*angle.cos(),
+                          g['center_y']+g['diameter']/2*angle.sin(),torch.full_like(angle,20)),1)
+    walls=torch.tensor([[.1,0.,20.],[1.,g['height'],20.]],dtype=torch.float64)
+    boundary=torch.cat((walls,cylinder))
+    assert hard(boundary)[:,:2].abs().max()<1e-12
+    torch.testing.assert_close(hard(boundary)[:,2],soft(boundary)[:,2],atol=0,rtol=0)
+    interior=torch.tensor([[.4,.15,20.],[.7,.3,20.]],dtype=torch.float64,requires_grad=True)
+    assert torch.autograd.gradcheck(hard,(interior,),atol=1e-5,rtol=1e-3)
+    r=residual(hard,interior,g);r.square().mean().backward()
+    grads=[p.grad for p in hard.parameters() if p.requires_grad]
+    assert grads and all(v is not None and torch.isfinite(v).all() for v in grads)
 
 
 def test_source_exact_original():

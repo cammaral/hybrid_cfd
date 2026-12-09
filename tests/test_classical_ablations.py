@@ -90,7 +90,7 @@ def test_single_pinn_entrypoint_campaign_dry_run(capsys):
     from run_classical import main
     main(['--config','configs/campaigns/pinn.yaml','--group','data','--dry-run'])
     output=capsys.readouterr().out
-    assert output.count('PLAN')==5
+    assert output.count('PLAN')==15  # Five data variants, three training seeds.
     assert 'D4_4096' in output
 
 
@@ -116,3 +116,46 @@ def test_ablation_resume_preserves_strategy_state(tmp_path,monkeypatch,adaptive)
     a=torch.load(tmp_path/'resume/final.pt',weights_only=True)
     b=torch.load(tmp_path/'full/final.pt',weights_only=True)
     for k in a:torch.testing.assert_close(a[k],b[k],atol=0,rtol=0)
+
+
+@pytest.mark.parametrize('name',['none','cosine','step','exponential'])
+def test_scheduler_budget_and_resume(name):
+    from classical.strategies import make_scheduler
+    settings={'scheduler':name,'steps':12,'learning_rate':1e-3,'min_learning_rate':1e-5}
+    parameter=torch.nn.Parameter(torch.tensor(1.))
+    opt=torch.optim.Adam([parameter],lr=1e-3);sched=make_scheduler(opt,settings)
+    rates=[]
+    for step in range(12):
+        parameter.grad=torch.ones_like(parameter);opt.step()
+        if sched:sched.step()
+        rates.append(opt.param_groups[0]['lr'])
+        if step==5:
+            saved_opt=deepcopy(opt.state_dict());saved_sched=deepcopy(sched.state_dict()) if sched else None
+    assert all(a>=b for a,b in zip(rates,rates[1:]))
+    assert rates[-1]==pytest.approx(1e-3 if name=='none' else 1e-5,rel=1e-10)
+    other=torch.nn.Parameter(torch.tensor(1.));resumed=torch.optim.Adam([other],lr=1e-3)
+    resumed_sched=make_scheduler(resumed,settings);resumed.load_state_dict(saved_opt)
+    if resumed_sched:resumed_sched.load_state_dict(saved_sched)
+    resumed_rates=[]
+    for _ in range(6):
+        other.grad=torch.ones_like(other);resumed.step()
+        if resumed_sched:resumed_sched.step()
+        resumed_rates.append(resumed.param_groups[0]['lr'])
+    assert resumed_rates==pytest.approx(rates[6:])
+
+
+@pytest.mark.parametrize('activation',['gelu','softplus','sigmoid','mish'])
+@pytest.mark.parametrize('device',['cpu',pytest.param('mps',marks=pytest.mark.skipif(
+    not torch.backends.mps.is_available(),reason='No MPS hardware'))])
+def test_added_activation_pde_backward(activation,device):
+    from equation.navier_stokes import residual
+    cfg=make_run_config('configs/common.yaml','configs/classical.yaml',width=6,blocks=2,device=device)
+    cfg['model']['activation']=activation
+    net=FlowNet(cfg,torch.device(device),torch.float32)
+    opt=torch.optim.Adam(net.parameters(),lr=1e-3)
+    points=torch.tensor([[.6,.2,20.],[.8,.25,40.]],device=device)
+    loss=residual(net,points,cfg['problem']['geometry']).square().mean();loss.backward()
+    assert torch.isfinite(loss)
+    assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in net.parameters())
+    before=[p.detach().clone() for p in net.parameters()];opt.step()
+    assert any(not torch.equal(a,b) for a,b in zip(before,net.parameters()))

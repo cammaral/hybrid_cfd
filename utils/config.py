@@ -56,7 +56,8 @@ def validate(cfg):
     if s.get('spatial','uniform') not in ('uniform','focused','residual_adaptive'):raise ValueError('Invalid spatial sampling')
     if int(s.get('adaptive_every',200))<1 or int(s.get('candidate_factor',4))<1:raise ValueError('Invalid adaptive sampling budget')
     if t.get('optimizer','adam') not in ('adam','adamw'):raise ValueError('optimizer must be adam or adamw')
-    if t.get('scheduler','none') not in ('none','cosine'):raise ValueError('scheduler must be none or cosine')
+    if t.get('scheduler','none') not in ('none','cosine','step','exponential'):
+        raise ValueError('scheduler must be none, cosine, step or exponential')
     return cfg
 
 

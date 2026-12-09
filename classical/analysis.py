@@ -57,3 +57,53 @@ def write_table(path,rows):
     fields=list(dict.fromkeys(k for row in rows for k in row)) or ['status']
     with path.open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(rows)
+
+
+def render_completed_run(folder):
+    """Render one finished run for the notebook, without opening model/test data."""
+    import io
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    import pandas as pd
+    folder=Path(folder)
+    metrics=json.loads((folder/'metrics.json').read_text())
+    if metrics.get('status')!='completed':raise ValueError('Notebook accepts completed runs only')
+    config=json.loads((folder/'config_used.json').read_text())
+    history=pd.read_csv(folder/'history.csv')
+    variant=config.get('experiment',{}).get('variant',folder.name)
+    seed=config['training']['seed']
+    fig,axes=plt.subplots(1,2,figsize=(12,3.5))
+    axes[0].plot(history['step'],history['total']);axes[0].set_title(f'{variant} — seed {seed}')
+    axes[0].set(xlabel='Passo Adam',ylabel='Loss total',yscale='log')
+    for key in ('pde_u','pde_v','continuity','inlet','outlet','walls','cylinder','data_u','data_v','data_p'):
+        if key in history and history[key].notna().any():axes[1].plot(history['step'],history[key],label=key,lw=.8)
+    axes[1].set(xlabel='Passo Adam',ylabel='MSE por componente',yscale='log');axes[1].legend(fontsize=6,ncol=3)
+    for ax in axes:ax.grid(alpha=.2)
+    fig.tight_layout();buffer=io.BytesIO();fig.savefig(buffer,format='png',dpi=120);plt.close(fig)
+    summary={'variante':variant,'seed':seed,'passos':metrics['step'],'loss final':metrics['loss_final_step'],
+             'segundos':metrics['training_seconds'],'parâmetros':metrics['parameter_count'],
+             'validação CFD':metrics['has_complete_validation_cfd']}
+    return pd.DataFrame([summary]).to_html(index=False),buffer.getvalue()
+
+
+def append_completed_notebook(folder,notebook):
+    """Idempotent event-driven notebook update at the end of a training run."""
+    import base64
+    import nbformat
+    folder=Path(folder).resolve();notebook=Path(notebook)
+    document=nbformat.read(notebook,as_version=4)
+    identifier=str(folder)
+    if any(cell.metadata.get('completed_run')==identifier for cell in document.cells):return
+    root=Path(__file__).resolve().parents[1]
+    html,png=render_completed_run(folder)
+    code=("from classical.analysis import render_completed_run\n"
+          f"run_folder = ROOT / {str(folder.relative_to(root))!r}\n"
+          "summary_html, figure_png = render_completed_run(run_folder)\n"
+          "display(HTML(summary_html))\ndisplay(Image(data=figure_png))")
+    cell=nbformat.v4.new_code_cell(code,metadata={'completed_run':identifier})
+    cell.outputs=[nbformat.v4.new_output('display_data',data={'text/html':html}),
+                  nbformat.v4.new_output('display_data',data={'image/png':base64.b64encode(png).decode()})]
+    config=json.loads((folder/'config_used.json').read_text())
+    document.cells.extend([nbformat.v4.new_markdown_cell(f'### Concluído: {folder.parent.name} — seed {config["training"]["seed"]}'),cell])
+    temporary=notebook.with_suffix('.tmp.ipynb');nbformat.write(document,temporary);temporary.replace(notebook)

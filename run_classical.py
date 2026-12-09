@@ -21,7 +21,7 @@ def main(argv=None):
     a.add_argument('--re',type=float,default=20.)
     a.add_argument('--extra',type=Path,help='YAML override for one ablation')
     a.add_argument('--selection',type=Path,help='Frozen selection manifest for final test')
-    a.add_argument('--group',choices=['all','normalization','loss','sampling','architecture','optimizer','data'])
+    a.add_argument('--group',choices=['all','normalization','loss','sampling','architecture','optimizer','scheduler','data'])
     a.add_argument('--seeds',type=int,nargs='+')
     a.add_argument('--dry-run',action='store_true')
     a.add_argument('--output-root',type=Path)

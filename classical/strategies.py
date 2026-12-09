@@ -45,3 +45,22 @@ def adaptive_bundle(net,cfg,step,device,dtype):
     chosen=torch.topk(scores,n-n//2).indices
     bundle['interior']=torch.cat((bundle['interior'][:n//2],candidates[chosen])).detach()
     return bundle,len(candidates)
+
+
+def make_scheduler(optimizer,training):
+    """Compare LR profiles at the same initial LR, final LR and step budget."""
+    name=str(training.get('scheduler','none')).lower()
+    steps=int(training['steps']);minimum=float(training.get('min_learning_rate',1e-5))
+    initial=float(training['learning_rate'])
+    if name=='none':return None
+    if name=='cosine':
+        return torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,steps,eta_min=minimum)
+    if not 0<minimum<=initial:raise ValueError('Decay schedulers require 0 < min_learning_rate <= learning_rate')
+    if name=='step':
+        interval=max(1,int(steps*float(training.get('scheduler_step_fraction',1/3))))
+        if interval>steps:raise ValueError('scheduler step interval exceeds training budget')
+        gamma=(minimum/initial)**(1/(steps//interval))
+        return torch.optim.lr_scheduler.StepLR(optimizer,step_size=interval,gamma=gamma)
+    if name=='exponential':
+        return torch.optim.lr_scheduler.ExponentialLR(optimizer,gamma=(minimum/initial)**(1/steps))
+    raise ValueError(f'Unsupported scheduler: {name}')
